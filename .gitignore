@@ -1,0 +1,10 @@
+# Respaldos y datos personales: nunca van al repositorio
+*.json
+respaldos/
+centro-original.html
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+__pycache__/
+.claude/

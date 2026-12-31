@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#111214">
+<meta name="description" content="Tareas, hábitos, Pomodoro y bandeja en un solo lugar.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Centro">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<link rel="preload" href="fuentes/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/estilos.css">
+<title>Centro de mando</title>
+<script type="module" src="js/app.js"></script>
+</head>
+<body data-v="inicio">
+
+<header class="cab"><div class="wrap">
+  <div class="cab-top"><small>Centro de mando</small><a class="sync" id="sync" href="#ajustes" data-e="ok"><i></i><span id="sync-t">Ajustes</span></a></div>
+  <h1 id="fecha">Hoy</h1>
+</div></header>
+
+<main class="wrap" id="main" tabindex="-1">
+<noscript><p class="salida mal">Para usar la app hace falta activar JavaScript.</p></noscript>
+
+<section class="vista" id="v-inicio">
+  <div class="franja"><h2>Prioridades de hoy <small id="p-cuenta"></small></h2><div id="l-prio"></div></div>
+  <div class="tablero">
+    <a class="bloque" data-mod="tareas" href="#tareas"><span class="nom">Tareas</span><span><span class="dato" id="k-tareas"></span><span class="sub" id="s-tareas"></span></span></a>
+    <a class="bloque" data-mod="habitos" href="#habitos"><span class="nom">Hábitos</span><span><span class="dato" id="k-habitos"></span><span class="sub" id="s-habitos"></span></span></a>
+    <a class="bloque" data-mod="pomodoro" href="#pomodoro"><span class="nom">Pomodoro</span><span><span class="dato" id="k-pomodoro"></span><span class="sub" id="s-pomodoro"></span></span></a>
+    <a class="bloque" data-mod="neutro" href="#bandeja"><span class="nom">Bandeja</span><span><span class="dato" id="k-bandeja"></span><span class="sub" id="s-bandeja"></span></span></a>
+  </div>
+</section>
+
+<section class="vista" id="v-tareas" hidden>
+  <div class="modcab" data-mod="tareas"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Tareas</h2><p id="t-res"></p></div>
+  <div>
+    <div class="chips" id="t-areas" role="group" aria-label="Área"></div>
+    <div class="chips" role="group" aria-label="Estado">
+      <button class="chip" data-est="pend">Pendientes</button><button class="chip" data-est="hechas">Hechas</button>
+    </div>
+    <input class="in buscar" id="i-buscar" type="search" placeholder="Buscar tarea" aria-label="Buscar tarea">
+    <div class="caja" id="l-tareas"></div>
+  </div>
+</section>
+
+<section class="vista" id="v-habitos" hidden>
+  <div class="modcab" data-mod="habitos"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Hábitos</h2><p id="h-res"></p></div>
+  <div>
+    <div class="chips" role="group" aria-label="Día"><button class="chip" data-hdia="0">Hoy</button><button class="chip" data-hdia="1">Ayer</button></div>
+    <div class="caja" id="l-habitos"></div>
+    <p class="ayuda" id="h-ayuda"></p>
+  </div>
+</section>
+
+<section class="vista" id="v-pomodoro" hidden>
+  <div class="modcab" data-mod="pomodoro"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Pomodoro</h2><p id="po-res"></p></div>
+  <div class="seccion">
+    <div class="seg" role="group" aria-label="Modo"><button data-modo="trabajo">Foco</button><button data-modo="corto">Descanso</button><button data-modo="largo">Desc. largo</button></div>
+    <div class="reloj">
+      <div class="tiempo" id="po-t" role="timer">25:00</div>
+      <div class="barra"><b id="po-barra"></b></div>
+      <div class="ayuda" id="po-ciclo"></div>
+      <button class="btn pri" id="po-play">Empezar</button>
+      <div class="secund"><button class="btn" id="po-reset">Reiniciar</button><button class="btn" id="po-saltar">Saltar</button><button class="btn" id="po-mas">+10 min</button></div>
+      <div class="seg chico" role="group" aria-label="Duración del foco"><button data-dur="25">Foco de 25</button><button data-dur="50">Foco de 50</button></div>
+    </div>
+  </div>
+  <div class="seccion">
+    <form id="f-distrae" autocomplete="off">
+      <label class="subt" for="i-distrae">¿Se te cruzó algo? Anotalo y seguí</label>
+      <input class="in" id="i-distrae" placeholder="Va a tu bandeja" maxlength="300" enterkeyhint="send">
+      <button class="btn" type="submit">Anotar</button>
+    </form>
+  </div>
+  <div>
+    <h2>Ajustes</h2>
+    <div class="ajustes" id="po-ajustes"></div>
+    <label class="fila suelta"><input type="checkbox" class="chk" id="po-sonido"><span class="txt">Sonido al terminar cada bloque</span></label>
+    <label class="fila suelta" id="po-aviso-f"><input type="checkbox" class="chk" id="po-aviso"><span class="txt">Notificación al terminar (en este dispositivo)</span></label>
+    <p class="ayuda">El tiempo sigue corriendo aunque cierres la app, pero el sonido y la notificación necesitan que quede abierta.</p>
+  </div>
+</section>
+
+<section class="vista" id="v-bandeja" hidden>
+  <div class="modcab" data-mod="neutro"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Bandeja</h2><p>Decidí qué hacer con cada cosa que anotaste.</p></div>
+  <div class="caja" id="l-bandeja"></div>
+</section>
+
+<section class="vista" id="v-ajustes" hidden>
+  <div class="modcab" data-mod="neutro"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Ajustes</h2><p id="a-estado"></p></div>
+  <div><h2>Conexiones</h2><div class="caja" id="l-conex"></div></div>
+  <div class="seccion" id="a-instalar">
+    <h2>Instalar la app</h2>
+    <p class="ayuda" id="inst-t"></p>
+    <button class="btn pri" id="b-instalar" type="button" hidden>Instalar</button>
+    <ul id="inst-pasos"><li>PC: en Chrome o Edge, tocá el ícono de instalar en la barra de direcciones.</li><li>Android: en Chrome, tocá ⋮ y elegí «Agregar a pantalla principal» o «Instalar app».</li></ul>
+  </div>
+  <div class="seccion">
+    <h2>Tus datos</h2>
+    <p class="ayuda">Quedan guardados en este navegador. Si borrás los datos del sitio, se pierden: exportá un respaldo cada tanto.</p>
+    <div class="botones"><button class="btn" type="button" data-ir="a-resp">Ir a Respaldo</button></div>
+    <p class="ayuda"><a href="privacidad.html">Privacidad</a></p>
+  </div>
+</section>
+
+<section class="vista" id="v-agregar" hidden>
+  <div class="indice"><div class="chips" id="indice" role="group" aria-label="Qué agregar">
+    <button class="chip" data-salto="a-tarea">Tarea</button><button class="chip" data-salto="a-habito">Hábito</button><button class="chip" data-salto="a-prio">Prioridad</button><button class="chip" data-salto="a-rapido">Anotar</button><button class="chip" data-salto="a-areas">Áreas</button><button class="chip" data-salto="a-resp">Respaldo</button>
+  </div></div>
+
+  <div class="seccion" id="a-tarea">
+    <h2>Tarea</h2><p class="ayuda">Algo para hacer una vez.</p>
+    <form id="f-tarea" autocomplete="off">
+      <input class="in entero" id="i-t-txt" placeholder="Ej: Entregar el trabajo práctico" aria-label="Tarea" maxlength="200" required>
+      <select class="in" id="i-t-area" aria-label="Área"></select>
+      <select class="in" id="i-t-prio" aria-label="Prioridad"><option value="alta">Prioridad alta</option><option value="media" selected>Prioridad media</option><option value="baja">Prioridad baja</option></select>
+      <input class="in" type="date" id="i-t-fecha" aria-label="Fecha">
+      <textarea class="in" id="i-t-subs" placeholder="Subtareas (opcional), una por línea" aria-label="Subtareas, una por línea" maxlength="4000"></textarea>
+      <button class="btn pri" type="submit">Agregar tarea</button>
+    </form>
+  </div>
+  <div class="seccion" id="a-habito" hidden>
+    <h2>Hábito</h2><p class="ayuda">Algo que querés repetir. Lo marcás en Ver › Hábitos.</p>
+    <form id="f-habito" autocomplete="off"></form>
+    <span class="subt aire">Tus hábitos</span><div class="caja honda" id="l-hab-ed"></div>
+  </div>
+  <div class="seccion" id="a-prio" hidden>
+    <h2>Prioridad del día</h2><p class="ayuda" id="p-lugar"></p>
+    <form id="f-prio" autocomplete="off"><input class="in" id="i-prio" placeholder="¿Qué es lo más importante hoy?" aria-label="Prioridad" maxlength="200"><button class="btn pri" type="submit">Agregar</button></form>
+    <form id="f-prio-tarea"><select class="in" id="s-prio-tarea" aria-label="Traer una tarea pendiente"></select><button class="btn" type="submit">Traer tarea</button></form>
+  </div>
+  <div class="seccion" id="a-rapido" hidden>
+    <h2>Anotar rápido</h2><p class="ayuda">Va a la bandeja para decidir después.</p>
+    <form id="f-bandeja" autocomplete="off"><input class="in" id="i-bandeja" placeholder="Lo que se te cruce…" aria-label="Nota rápida" maxlength="300" enterkeyhint="send"><button class="btn pri" type="submit">Anotar</button></form>
+  </div>
+  <div class="seccion" id="a-areas" hidden>
+    <h2>Áreas</h2><p class="ayuda">Para agrupar tus tareas. Cambiá el nombre tocándolo.</p>
+    <div class="caja honda" id="l-areas"></div>
+    <form id="f-area" class="arriba" autocomplete="off"><input class="in" id="i-area" placeholder="Nueva área" aria-label="Nueva área" maxlength="40"><button class="btn" type="submit">Agregar área</button></form>
+  </div>
+  <div class="seccion" id="a-resp" hidden>
+    <h2>Respaldo</h2><p class="ayuda">Un archivo con todos tus datos. Sirve para pasarlos a otro dispositivo o recuperarlos.</p>
+    <div class="botones">
+      <button class="btn pri" type="button" id="b-export">Descargar respaldo</button>
+      <button class="btn" type="button" id="b-copiar">Copiar</button>
+      <label class="btn">Importar archivo<input class="oculto" type="file" id="i-file" accept=".json,.txt,application/json,text/plain"></label>
+    </div>
+    <span class="subt aire">¿Lo tenés como texto? Pegalo acá</span>
+    <form id="f-import"><textarea class="in mono" id="t-json" aria-label="Texto del respaldo" spellcheck="false"></textarea><button class="btn" type="submit">Importar texto</button></form>
+    <div class="salida" id="o-resp" role="status" hidden></div>
+    <span class="subt aire">Empezar de cero</span>
+    <button class="btn peligro" type="button" id="b-borrar">Borrar todo</button>
+    <div class="salida mal" id="c-borrar" hidden><p>¿Seguro? Se borra todo lo guardado en este dispositivo. Mejor descargá un respaldo antes.</p><div class="botones"><button class="btn peligro" id="b-borrar-si" type="button">Sí, borrar</button><button class="btn" id="b-borrar-no" type="button">Cancelar</button></div></div>
+  </div>
+</section>
+</main>
+
+<nav aria-label="Principal"><div class="wrap"><a href="#inicio" data-a="ver">Ver</a><a href="#agregar" data-a="agregar">Agregar</a></div></nav>
+
+<dialog id="d-tarea" aria-labelledby="d-tarea-t">
+  <h2 id="d-tarea-t">Editar tarea</h2>
+  <form id="f-editar" autocomplete="off">
+    <input class="in entero" id="e-txt" aria-label="Tarea" maxlength="200" required>
+    <select class="in" id="e-area" aria-label="Área"></select>
+    <select class="in" id="e-prio" aria-label="Prioridad"><option value="alta">Prioridad alta</option><option value="media">Prioridad media</option><option value="baja">Prioridad baja</option></select>
+    <input class="in" type="date" id="e-fecha" aria-label="Fecha">
+    <textarea class="in" id="e-subs" placeholder="Subtareas, una por línea" aria-label="Subtareas, una por línea" maxlength="8000"></textarea>
+    <button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn peligro" type="button" id="e-borrar">Borrar tarea</button>
+  </form>
+</dialog>
+<dialog id="d-habito" aria-labelledby="d-habito-t"><h2 id="d-habito-t">Editar hábito</h2><form id="f-editar-h" autocomplete="off"></form></dialog>
+<dialog id="d-hola" aria-labelledby="d-hola-t">
+  <h2 id="d-hola-t">Tu día, en un solo lugar</h2>
+  <p>Tareas, hábitos, Pomodoro y una bandeja para anotar lo que se te cruce. Funciona sin internet y sin cuenta: lo que cargás queda en este dispositivo.</p>
+  <div class="botones"><button class="btn pri" type="button" id="hola-si">Empezar sin cuenta</button><button class="btn" type="button" id="hola-resp">Tengo un respaldo</button></div>
+  <p class="ayuda">Conectar Google Drive: próximamente. <a href="privacidad.html">Privacidad</a></p>
+</dialog>
+
+<div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-b" type="button">Deshacer</button></div>
+</body>
+</html>
