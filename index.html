@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/style; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0E1013">
 <meta name="description" content="Tareas, hábitos, Pomodoro y bandeja en un solo lugar.">
@@ -13,9 +13,13 @@
 <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
 <link rel="preload" href="fuentes/geist.woff2" as="font" type="font/woff2" crossorigin>
+<!-- TEMAS:arranque (pone el tema antes de dibujar, para que no parpadee) -->
+<script src="js/tema-arranque.js"></script>
 <link rel="stylesheet" href="css/estilos.css">
+<link rel="stylesheet" href="css/temas.css">
 <title>Centro de mando</title>
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/tema.js"></script>
 </head>
 <body data-v="inicio">
 
@@ -131,7 +135,7 @@
 
 <section class="vista" id="v-agregar" hidden>
   <div class="indice"><div class="chips" id="indice" role="group" aria-label="Qué agregar">
-    <button class="chip" data-salto="a-tarea">Tarea</button><button class="chip" data-salto="a-habito">Hábito</button><button class="chip" data-salto="a-prio">Prioridad</button><button class="chip" data-salto="a-rapido">Anotar</button><button class="chip" data-salto="a-areas">Áreas</button><button class="chip" data-salto="a-resp">Respaldo</button>
+    <button class="chip" data-salto="a-tarea">Tarea</button><button class="chip" data-salto="a-habito">Hábito</button><button class="chip" data-salto="a-prio">Prioridad</button><button class="chip" data-salto="a-rapido">Anotar</button><button class="chip" data-salto="a-areas">Áreas</button><button class="chip" data-salto="a-tema">Tema</button><button class="chip" data-salto="a-resp">Respaldo</button>
   </div></div>
 
   <div class="seccion" id="a-tarea">
@@ -164,6 +168,24 @@
     <div class="caja honda" id="l-areas"></div>
     <form id="f-area" class="arriba" autocomplete="off"><input class="in" id="i-area" placeholder="Nueva área" aria-label="Nueva área" maxlength="40"><button class="btn" type="submit">Agregar área</button></form>
   </div>
+  <!-- TEMAS:sección inicio -->
+  <div class="seccion" id="a-tema" hidden>
+    <h2>Tema</h2>
+    <p class="ayuda">Cambia al instante y se recuerda en este dispositivo.</p>
+    <div class="temas" id="tm-lista" role="group" aria-label="Tema"></div>
+    <h2 id="tm-ft">Fondo</h2>
+    <p class="ayuda" id="tm-ay"></p>
+    <div class="fondo-op">
+      <div class="seg" role="group" aria-label="Fondo"><button type="button" data-fondo-m="orig">Original</button><button type="button" data-fondo-m="una">Una imagen</button><button type="button" data-fondo-m="rotar">Ir rotando</button></div>
+      <div class="seg" id="tm-cada" role="group" aria-label="Cada cuánto cambia" hidden><button type="button" data-fondo-c="dia">Una por día</button><button type="button" data-fondo-c="abrir">Cada vez que abro</button></div>
+      <div class="fondo-bt"><label class="btn">Agregar imágenes<input type="file" id="tm-img" accept="image/*" multiple></label><label class="btn solo-carpeta">Agregar una carpeta<input type="file" id="tm-dir" webkitdirectory multiple></label></div>
+      <p class="salida" id="tm-msg" role="status" hidden></p>
+      <button class="btn" type="button" id="tm-des" hidden>Recuperar la imagen</button>
+      <div class="galeria" id="tm-gal"></div>
+      <label class="velo-r" id="tm-velo-l" hidden>Suavizar la imagen<input type="range" id="tm-velo" min="0" max="85" step="5"></label>
+    </div>
+  </div>
+  <!-- TEMAS:sección fin -->
   <div class="seccion" id="a-resp" hidden>
     <h2>Respaldo</h2><p class="ayuda">Un archivo con todos tus datos. Sirve para pasarlos a otro dispositivo o recuperarlos.</p>
     <div class="botones">
@@ -200,7 +222,7 @@
     <button class="btn" type="button" data-cerrar>Cerrar</button>
   </form>
   <span class="subt">Agregar con más detalle</span>
-  <div class="q-ac"><a href="#agregar" data-ir="a-tarea">Tarea completa</a><a href="#agregar" data-ir="a-habito">Hábito</a><a href="#agregar" data-ir="a-areas">Áreas</a><a href="#agregar" data-ir="a-resp">Respaldo</a><a href="#ajustes">Ajustes</a></div>
+  <div class="q-ac"><a href="#agregar" data-ir="a-tarea">Tarea completa</a><a href="#agregar" data-ir="a-habito">Hábito</a><a href="#agregar" data-ir="a-areas">Áreas</a><a href="#agregar" data-ir="a-resp">Respaldo</a><a href="#ajustes">Ajustes</a><a href="#agregar" data-ir="a-tema">Tema</a></div>
 </dialog>
 
 <dialog id="d-tarea" aria-labelledby="d-tarea-t">
