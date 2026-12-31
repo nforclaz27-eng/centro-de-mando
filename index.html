@@ -23,7 +23,7 @@
 </head>
 <body data-v="inicio">
 
-<svg class="iconos" aria-hidden="true"><symbol id="i-sol" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8Z"/></symbol><symbol id="i-tareas" viewBox="0 0 24 24"><path d="m3 7 2 2 3.5-4M3 17l2 2 3.5-4M13 7h8M13 17h8"/></symbol><symbol id="i-habitos" viewBox="0 0 24 24"><path d="M12 22c4.2 0 7-2.8 7-6.6 0-4.7-4-6.4-4.6-11.4-2.6 1.2-4 3.6-4 6-1.2-.5-1.9-1.6-2-3C6.300 9 5 11.800 5 15.400 5 19.200 7.800 22 12 22Z"/></symbol><symbol id="i-pomodoro" viewBox="0 0 24 24"><circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 1.500M10 2.500h4"/></symbol><symbol id="i-bandeja" viewBox="0 0 24 24"><path d="M3 13h5l1.500 3h5L16 13h5M5.500 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Z"/></symbol><symbol id="i-inicio" viewBox="0 0 24 24"><path d="m3 11 9-7.500 9 7.500M5.500 9v11h13V9M10 20v-6h4v6"/></symbol><symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-enviar" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500Z"/></symbol><symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol></svg>
+<svg class="iconos" aria-hidden="true"><symbol id="i-sol" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8Z"/></symbol><symbol id="i-tareas" viewBox="0 0 24 24"><path d="m3 7 2 2 3.5-4M3 17l2 2 3.5-4M13 7h8M13 17h8"/></symbol><symbol id="i-habitos" viewBox="0 0 24 24"><path d="M12 22c4.2 0 7-2.8 7-6.6 0-4.7-4-6.4-4.6-11.4-2.6 1.2-4 3.6-4 6-1.2-.5-1.9-1.6-2-3C6.300 9 5 11.800 5 15.400 5 19.200 7.800 22 12 22Z"/></symbol><symbol id="i-pomodoro" viewBox="0 0 24 24"><circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 1.500M10 2.500h4"/></symbol><symbol id="i-bandeja" viewBox="0 0 24 24"><path d="M3 13h5l1.500 3h5L16 13h5M5.500 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Z"/></symbol><symbol id="i-inicio" viewBox="0 0 24 24"><path d="m3 11 9-7.500 9 7.500M5.500 9v11h13V9M10 20v-6h4v6"/></symbol><symbol id="i-dia" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3 10h18M8 3v4M16 3v4M8 14.500h5"/></symbol><symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-enviar" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500Z"/></symbol><symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol></svg>
 <header class="cab"><div class="wrap">
   <div class="cab-tit"><small><a href="#inicio">Centro de mando</a></small><h1 id="fecha">Hoy</h1></div>
   <div class="cab-der">
@@ -41,6 +41,7 @@
     <h2><span><svg class="i" aria-hidden="true"><use href="#i-sol"/></svg>Prioridades de hoy <small id="p-cuenta"></small></span><a href="#agregar" data-ir="a-prio">Traer una tarea</a></h2>
     <div id="l-prio"></div>
   </div>
+  <a class="franja tira" href="#dia" data-mod="dia"><svg class="i" aria-hidden="true"><use href="#i-dia"/></svg><span class="tira-t"><small>Mi día</small><b id="dia-t"></b><span id="dia-s"></span></span><span aria-hidden="true">›</span></a>
   <div class="tablero">
     <div class="bloque" data-mod="tareas"><a class="nom" href="#tareas"><svg class="i" aria-hidden="true"><use href="#i-tareas"/></svg>Tareas</a>
       <div class="cuerpo lado"><div><span class="dato" id="k-tareas"></span><span class="sub" id="s-tareas"></span></div><div class="prev solo-pc" id="pv-tareas"></div></div>
@@ -58,6 +59,33 @@
       <div class="cuerpo lado"><div><span class="dato" id="k-bandeja"></span><span class="sub" id="s-bandeja"></span></div><div class="prev solo-pc" id="pv-bandeja"></div></div>
       <div class="pie"><form class="cap" id="f-rapida" autocomplete="off"><input id="i-rapida" placeholder="Anotar…" maxlength="300" enterkeyhint="send" aria-label="Anotar en la bandeja"><button type="submit" aria-label="Guardar nota"><svg class="i" aria-hidden="true"><use href="#i-enviar"/></svg></button></form></div>
     </div>
+  </div>
+</section>
+
+<section class="vista" id="v-dia" hidden>
+  <div class="modcab" data-mod="dia"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Mi día</h2><p id="dia-res"></p></div>
+  <div>
+    <div class="chips" id="dia-chips" role="group" aria-label="Día"></div>
+    <button class="btn pri ancho" id="dia-org" type="button">Organizar mi día</button>
+    <div id="d-lista"><div class="caja" id="l-dia"></div></div>
+    <div class="seccion" id="d-prop" hidden>
+      <h2 id="prop-t"></h2><p class="ayuda" id="prop-s"></p>
+      <p class="salida mal" id="prop-nota" hidden></p>
+      <div class="caja honda" id="l-prop"></div>
+      <div id="prop-sobra"><span class="subt aire">No entra</span><div class="caja honda" id="l-sobra"></div></div>
+      <p class="err" id="prop-err" role="alert"></p>
+      <div class="botones arriba"><button class="btn pri" type="button" id="prop-si">Aceptar</button><button class="btn" type="button" id="prop-no">Cancelar</button></div>
+    </div>
+    <p class="ayuda" id="dia-cal"></p>
+  </div>
+  <div class="seccion">
+    <h2>Horario útil</h2><p class="ayuda">Entre estas horas se acomodan tus tareas, con 15 minutos entre una cosa y otra y sin llenar todo el tiempo libre.</p>
+    <form id="f-util" class="horas"><label>Desde<input class="in" type="time" id="u-desde" step="300"></label><label>Hasta<input class="in" type="time" id="u-hasta" step="300"></label><p class="err" id="u-err" role="alert"></p></form>
+  </div>
+  <div class="seccion">
+    <h2>Horarios fijos</h2><p class="ayuda">Lo que se repite cada semana. Ese tiempo queda ocupado.</p>
+    <div class="caja honda" id="l-fijos"></div>
+    <div class="botones arriba"><button class="btn" type="button" id="fj-nuevo">Agregar horario fijo</button></div>
   </div>
 </section>
 
@@ -145,6 +173,8 @@
       <select class="in" id="i-t-area" aria-label="Área"></select>
       <select class="in" id="i-t-prio" aria-label="Prioridad"><option value="alta">Prioridad alta</option><option value="media" selected>Prioridad media</option><option value="baja">Prioridad baja</option></select>
       <input class="in" type="date" id="i-t-fecha" aria-label="Fecha">
+      <input class="in" type="time" id="i-t-hora" aria-label="Hora, si ya la sabés" step="300">
+      <select class="in" id="i-t-dur" aria-label="Duración"></select>
       <textarea class="in" id="i-t-subs" placeholder="Subtareas (opcional), una por línea" aria-label="Subtareas, una por línea" maxlength="4000"></textarea>
       <button class="btn pri" type="submit">Agregar tarea</button>
     </form>
@@ -222,7 +252,7 @@
     <button class="btn" type="button" data-cerrar>Cerrar</button>
   </form>
   <span class="subt">Agregar con más detalle</span>
-  <div class="q-ac"><a href="#agregar" data-ir="a-tarea">Tarea completa</a><a href="#agregar" data-ir="a-habito">Hábito</a><a href="#agregar" data-ir="a-areas">Áreas</a><a href="#agregar" data-ir="a-resp">Respaldo</a><a href="#ajustes">Ajustes</a><a href="#agregar" data-ir="a-tema">Tema</a></div>
+  <div class="q-ac"><a href="#dia">Mi día</a><a href="#agregar" data-ir="a-tarea">Tarea completa</a><a href="#agregar" data-ir="a-habito">Hábito</a><a href="#agregar" data-ir="a-areas">Áreas</a><a href="#agregar" data-ir="a-resp">Respaldo</a><a href="#ajustes">Ajustes</a><a href="#agregar" data-ir="a-tema">Tema</a></div>
 </dialog>
 
 <dialog id="d-tarea" aria-labelledby="d-tarea-t">
@@ -232,8 +262,28 @@
     <select class="in" id="e-area" aria-label="Área"></select>
     <select class="in" id="e-prio" aria-label="Prioridad"><option value="alta">Prioridad alta</option><option value="media">Prioridad media</option><option value="baja">Prioridad baja</option></select>
     <input class="in" type="date" id="e-fecha" aria-label="Fecha">
+    <input class="in" type="time" id="e-hora" aria-label="Hora en Mi día" step="300">
+    <select class="in" id="e-dur" aria-label="Duración"></select>
     <textarea class="in" id="e-subs" placeholder="Subtareas, una por línea" aria-label="Subtareas, una por línea" maxlength="8000"></textarea>
     <button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn peligro" type="button" id="e-borrar">Borrar tarea</button>
+  </form>
+</dialog>
+<dialog id="d-bloque" aria-labelledby="bq-t">
+  <h2 id="bq-t"></h2>
+  <form id="f-bloque" autocomplete="off">
+    <input class="in" type="date" id="bq-fecha" aria-label="Día" required><input class="in" type="time" id="bq-hora" aria-label="Hora" step="300" required><select class="in" id="bq-dura" aria-label="Duración"></select>
+    <label class="fila suelta" id="bq-avisar-f"><input type="checkbox" class="chk" id="bq-avisar"><span class="txt">Avisarme 10 minutos antes (Google Calendar)</span></label>
+    <button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn peligro" type="button" id="bq-sacar">Sacar del día</button>
+  </form>
+</dialog>
+<dialog id="d-fijo" aria-labelledby="fj-t">
+  <h2 id="fj-t"></h2>
+  <form id="f-fijo" autocomplete="off">
+    <input class="in entero" id="fj-nombre" placeholder="Ej: Clase de los martes" aria-label="Nombre" maxlength="80" required>
+    <div class="dsel" id="fj-dias" role="group" aria-label="Días"></div>
+    <div class="horas"><label>Desde<input class="in" type="time" id="fj-desde" step="300"></label><label>Hasta<input class="in" type="time" id="fj-hasta" step="300"></label></div>
+    <p class="err" id="fj-err" role="alert"></p>
+    <button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn peligro" type="button" id="fj-borrar">Borrar</button>
   </form>
 </dialog>
 <dialog id="d-habito" aria-labelledby="d-habito-t"><h2 id="d-habito-t">Editar hábito</h2><form id="f-editar-h" autocomplete="off"></form></dialog>

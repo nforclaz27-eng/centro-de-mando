@@ -3,8 +3,8 @@
 import {$} from "./util.js";
 
 const CLAVE = "centro-de-mando:borrador";
-const CAMPOS = ["i-t-txt", "i-t-area", "i-t-prio", "i-t-fecha", "i-t-subs", "i-prio", "s-prio-tarea", "i-nota", "i-rapida", "i-distrae", "i-area", "i-captura", "i-buscar", "t-json"];
-const EDITAR = ["e-txt", "e-area", "e-prio", "e-fecha", "e-subs"];
+const CAMPOS = ["i-t-txt", "i-t-area", "i-t-prio", "i-t-fecha", "i-t-hora", "i-t-dur", "i-t-subs", "i-prio", "s-prio-tarea", "i-nota", "i-rapida", "i-distrae", "i-area", "i-captura", "i-buscar", "t-json"];
+const EDITAR = ["e-txt", "e-area", "e-prio", "e-fecha", "e-hora", "e-dur", "e-subs"];
 const DE_TEXTO = "textarea,select,input:not([type=checkbox],[type=file],[type=range])";
 
 const leer = ids => Object.fromEntries(ids.filter(id => $(id)).map(id => [id, $(id).value]));

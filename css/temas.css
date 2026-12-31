@@ -9,7 +9,7 @@ html[data-tema] body[data-v=tareas]{--ac:var(--a-tareas)}
 html[data-tema] body[data-v=habitos]{--ac:var(--a-habitos)}
 html[data-tema] body[data-v=pomodoro]{--ac:var(--a-pomodoro)}
 html[data-tema] body[data-v=bandeja]{--ac:var(--a-bandeja)}
-html[data-tema] body[data-v=estudio]{--ac:var(--a-estudio)}
+html[data-tema] body:is([data-v=estudio],[data-v=dia]){--ac:var(--a-estudio)}
 html[data-tema] body[data-v=revision]{--ac:var(--a-revision)}
 html[data-tema] body[data-v=gimnasio]{--ac:var(--a-gimnasio)}
 html[data-tema] [data-mod=prioridades]{--ac:var(--i-prioridades,var(--a-prioridades));--mb:var(--b-prioridades)}
@@ -17,7 +17,7 @@ html[data-tema] [data-mod=tareas]{--ac:var(--i-tareas,var(--a-tareas));--mb:var(
 html[data-tema] [data-mod=habitos]{--ac:var(--i-habitos,var(--a-habitos));--mb:var(--b-habitos)}
 html[data-tema] [data-mod=pomodoro]{--ac:var(--i-pomodoro,var(--a-pomodoro));--mb:var(--b-pomodoro)}
 html[data-tema] [data-mod=bandeja]{--ac:var(--i-bandeja,var(--a-bandeja));--mb:var(--b-bandeja)}
-html[data-tema] [data-mod=estudio]{--ac:var(--i-estudio,var(--a-estudio));--mb:var(--b-estudio)}
+html[data-tema] :is([data-mod=estudio],[data-mod=dia]){--ac:var(--i-estudio,var(--a-estudio));--mb:var(--b-estudio)}
 html[data-tema] [data-mod=revision]{--ac:var(--i-revision,var(--a-revision));--mb:var(--b-revision)}
 html[data-tema] [data-mod=gimnasio]{--ac:var(--i-gimnasio,var(--a-gimnasio));--mb:var(--b-gimnasio)}
 html[data-tema] :is(.bloque,.extra,.modcab){color:var(--ink)}

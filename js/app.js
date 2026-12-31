@@ -7,6 +7,9 @@ import {racha, tipoDe, describir, habitosDel, fechaLinda, lunes, ordenTareas} fr
 import * as pomo from "./pomodoro.js";
 import {CONEXIONES} from "./conexiones/index.js";
 import * as sincro from "./conexiones/sincro.js";
+import * as calendario from "./conexiones/calendario.js";
+import * as dia from "./dia.js";
+import {aHora, aMinutos, hecho, bloquePendiente, nuevoBloque, SIN_DURACION} from "./organizador.js";
 
 const area = id => st.areas.find(a => a.id === id);
 const buscarEn = (lista, id) => lista.find(x => x.id === id);
@@ -43,7 +46,7 @@ function render() {
   const foco = claveFoco(document.activeElement), hoy = new Date(), k = diaActual = clave(hoy);
   $("fecha").textContent = DIAS[hoy.getDay()] + " " + hoy.getDate() + " de " + MESES[hoy.getMonth()];
   pintarSincro();
-  renderInicio(hoy, k); renderTareas(k); renderHabitos(hoy); renderBandeja(); renderAgregar(k); pintarPomo();
+  renderInicio(hoy, k); renderTareas(k); renderHabitos(hoy); renderBandeja(); renderAgregar(k); dia.renderDia(); pintarPomo();
   if (foco) { const n = [...document.querySelectorAll("[data-act],[data-area]")].find(x => claveFoco(x) === foco && x.offsetParent); if (n) n.focus({preventScroll: true}); }
 }
 const svg = (tag, props, ...h) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); Object.entries(props).forEach(([a, b]) => n.setAttribute(a, b)); n.append(...h); return n; };
@@ -99,10 +102,11 @@ function renderSlots(pr, k) {
   if (enfoco && $(enfoco.id)) $(enfoco.id).focus({preventScroll: true});
 }
 function filaTarea(t) {
-  const atrasada = !t.hecha && t.fecha && t.fecha < clave(), subs = t.subtareas, ab = abiertas.has(t.id), a = area(t.area);
+  const atrasada = !t.hecha && t.fecha && t.fecha < clave(), subs = t.subtareas, ab = abiertas.has(t.id), a = area(t.area), bq = !t.hecha && bloquePendiente(st, t.id);
   const meta = [
     t.prioridad !== "media" && el("span", {clase: "tag" + (t.prioridad === "alta" ? " alta" : "")}, t.prioridad === "alta" ? "Alta" : "Baja"),
     t.fecha && el("span", {clase: "tag" + (atrasada ? " atrasada" : "")}, (atrasada ? "Atrasada · " : "") + fechaLinda(t.fecha)),
+    bq && bq.fecha >= clave() && el("span", null, (bq.fecha === t.fecha ? "" : fechaLinda(bq.fecha) + " ") + aHora(bq.ini)),
     a && filtroArea === "todas" && el("span", null, a.nombre),
     subs.length > 0 && el("button", {clase: "pasos", data: {act: "t-abrir", id: t.id}, "aria-expanded": String(ab)}, subs.filter(s => s.hecha).length + "/" + subs.length + " pasos " + (ab ? "▴" : "▾"))
   ].filter(Boolean);
@@ -166,7 +170,7 @@ function renderAgregar(k) {
 }
 
 // ---------- Navegación ----------
-const VISTAS = ["inicio", "tareas", "habitos", "pomodoro", "bandeja", "ajustes", "agregar"];
+const VISTAS = ["inicio", "dia", "tareas", "habitos", "pomodoro", "bandeja", "ajustes", "agregar"];
 let agTab = "a-tarea", vistaActual = "";
 function ir() {
   const h = location.hash.slice(1), v = VISTAS.includes(h) ? h : "inicio";
@@ -174,6 +178,7 @@ function ir() {
   document.body.dataset.v = v;
   document.querySelectorAll("nav a").forEach(a => a.dataset.a === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (v === "agregar") mostrarAgregar();
+  if (v === "dia") dia.renderDia();
   if (vistaActual && vistaActual !== v) $("main").focus({preventScroll: true});
   vistaActual = v; window.scrollTo(0, 0);
 }
@@ -188,7 +193,8 @@ $("indice").addEventListener("click", e => { const b = e.target.closest("[data-s
 
 // ---------- Acciones ----------
 const corto = t => "«" + (t.length > 28 ? t.slice(0, 28) + "…" : t) + "»";
-function marcarTarea(s, t, v) { t.hecha = v; t.hechaEn = v ? Date.now() : 0; Object.values(s.dias).forEach(d => d.prioridades.forEach(p => { if (p.tareaId === t.id) p.hecha = v; })); }
+function marcarTarea(s, t, v) { t.hecha = v; t.hechaEn = v ? Date.now() : 0; Object.values(s.dias).forEach(d => d.prioridades.forEach(p => { if (p.tareaId === t.id) p.hecha = v; })); s.agenda.bloques.forEach(b => { if (b.tareaId === t.id) { b.hecha = v; b.texto = t.texto; } }); } // el bloque queda como registro
+const quitarTarea = (s, id) => { s.agenda.bloques = s.agenda.bloques.filter(b => b.tareaId !== id || hecho(s, b)); quitar(s.tareas, id); };
 const quitar = (lista, id) => { const i = lista.findIndex(x => x.id === id); if (i >= 0) lista.splice(i, 1); };
 $("main").addEventListener("click", e => {
   const b = e.target.closest("button,input[type=checkbox]"); if (!b) return;
@@ -240,10 +246,14 @@ const anotar = (campo, aviso) => { const v = $(campo).value.trim(); if (!v) retu
 enviar("f-bandeja", () => anotar("i-nota", "Anotado en la bandeja"));
 enviar("f-rapida", () => anotar("i-rapida", "Anotado en la bandeja"));
 enviar("f-distrae", () => anotar("i-distrae", "Anotado en tu bandeja. ¡Seguí!"));
-enviar("f-tarea", () => { const v = $("i-t-txt").value.trim(); if (!v) return;
-  const o = {prioridad: $("i-t-prio").value, fecha: $("i-t-fecha").value, area: $("i-t-area").value, subtareas: lineas($("i-t-subs").value)};
-  cambiar(s => nuevaTarea(s, v, o), "Tarea agregada");
-  ["i-t-txt", "i-t-fecha", "i-t-subs"].forEach(x => { $(x).value = ""; }); $("i-t-prio").value = "media"; $("i-t-txt").focus(); });
+let guardando = false;
+enviar("f-tarea", async () => { const v = $("i-t-txt").value.trim(); if (!v || guardando) return;
+  const o = {prioridad: $("i-t-prio").value, fecha: $("i-t-fecha").value, area: $("i-t-area").value, subtareas: lineas($("i-t-subs").value), duracion: Number($("i-t-dur").value)}, ini = aMinutos($("i-t-hora").value);
+  let l = null;
+  if (ini != null) { o.fecha = esFecha(o.fecha) ? o.fecha : clave(); l = {fecha: o.fecha, ini, fin: ini + (o.duracion || SIN_DURACION)};
+    guardando = true; try { if (!await dia.confirmarLugar(l)) { $("i-t-hora").focus(); return; } } finally { guardando = false; } }
+  cambiar(s => { const t = nuevaTarea(s, v, o); if (l) nuevoBloque(s, Object.assign({texto: t.texto, tareaId: t.id}, l)); }, l ? "Agendada para " + fechaLinda(l.fecha).toLowerCase() + " a las " + aHora(ini) : "Tarea agregada");
+  ["i-t-txt", "i-t-fecha", "i-t-hora", "i-t-dur", "i-t-subs"].forEach(x => { $(x).value = ""; }); $("i-t-prio").value = "media"; $("i-t-txt").focus(); });
 const sumarPrioridad = (texto, tareaId) => cambiar(s => { const pr = diaDe(s, clave()).prioridades; if (pr.length < 3) pr.push({id: uid(), texto, hecha: false, tareaId}); }, "Prioridad agregada");
 enviar("f-prio", () => { const v = $("i-prio").value.trim(); if (!v) return; $("i-prio").value = ""; sumarPrioridad(v, ""); });
 // Captura rápida: el + de la barra y el botón Agregar.
@@ -293,17 +303,26 @@ enviar("f-habito", () => { const d = leerNuevo(); if (!d) return; cambiar(s => s
 // ---------- Edición ----------
 function cerrarDialogos() { ["d-tarea", "d-habito", "velo-q"].forEach(x => { if ($(x).open) $(x).close(); }); editando = null; }
 ["d-tarea", "d-habito", "velo-q"].forEach(x => $(x).addEventListener("click", e => { if (e.target === $(x) || e.target.closest("[data-cerrar]")) cerrarDialogos(); }));
+const SIN_TXT = "Duración (30 min)"; let horaEra = "";
+dia.ponerDuracion($("i-t-dur"), 0, SIN_TXT);
 function abrirTarea(id) { const t = buscarEn(st.tareas, id); if (!t) return; editando = id;
   $("e-txt").value = t.texto; $("e-area").replaceChildren(...opcionesArea(t.area)); $("e-area").value = area(t.area) ? t.area : ""; $("e-prio").value = t.prioridad; $("e-fecha").value = t.fecha;
+  const b = bloquePendiente(st, id); horaEra = b && b.fecha === t.fecha ? aHora(b.ini) : ""; $("e-hora").value = horaEra; dia.ponerDuracion($("e-dur"), t.duracion, SIN_TXT);
   $("e-subs").value = t.subtareas.map(s => s.texto).join("\n"); $("d-tarea").showModal(); }
 function subsDesde(txt, viejas) { const quedan = viejas.slice(); return lineas(txt).map(x => { x = x.slice(0, 200); const i = quedan.findIndex(s => s.texto.trim() === x); return i >= 0 ? quedan.splice(i, 1)[0] : {id: uid(), texto: x, hecha: false}; }); }
-enviar("f-editar", () => { const v = $("e-txt").value.trim(), id = editando; if (!v || !id) return;
-  const n = {area: $("e-area").value, prioridad: $("e-prio").value, fecha: esFecha($("e-fecha").value) ? $("e-fecha").value : "", subs: $("e-subs").value};
+enviar("f-editar", async () => { const v = $("e-txt").value.trim(), id = editando; if (!v || !id) return;
+  const n = {area: $("e-area").value, prioridad: $("e-prio").value, fecha: esFecha($("e-fecha").value) ? $("e-fecha").value : "", subs: $("e-subs").value}, dura = Number($("e-dur").value) || 0, hora = $("e-hora").value, ini = aMinutos(hora), viejo = bloquePendiente(st, id), sacar = !hora && !!horaEra;
+  if (guardando) return; let l = null;
+  if (ini != null) { n.fecha = n.fecha || clave(); l = {fecha: n.fecha, ini}; } else if (viejo && !sacar) l = {fecha: viejo.fecha, ini: viejo.ini};
+  const cambioDura = dura !== ((buscarEn(st.tareas, id) || {}).duracion || 0);
+  if (l) { l.fin = l.ini + (cambioDura || !viejo ? dura || SIN_DURACION : viejo.fin - viejo.ini);
+    if (!viejo || viejo.fecha !== l.fecha || viejo.ini !== l.ini || viejo.fin !== l.fin) { guardando = true; try { if (!await dia.confirmarLugar(l, viejo && viejo.id)) return; } finally { guardando = false; } } }
   cerrarDialogos();
   if (!buscarEn(st.tareas, id)) { toast("Esa tarea se borró en otro dispositivo."); return; }
-  cambiar(s => { const t = buscarEn(s.tareas, id); if (!t) return; Object.assign(t, {texto: v, area: n.area, prioridad: n.prioridad, fecha: n.fecha, subtareas: subsDesde(n.subs, t.subtareas)});
+  cambiar(s => { const t = buscarEn(s.tareas, id); if (!t) return; Object.assign(t, {texto: v, area: n.area, prioridad: n.prioridad, fecha: n.fecha, subtareas: subsDesde(n.subs, t.subtareas)}); if (dura) t.duracion = dura; else delete t.duracion;
+    const b = bloquePendiente(s, id); if (l && b) Object.assign(b, l, {texto: v}); else if (l) nuevoBloque(s, Object.assign({texto: v, tareaId: id}, l)); else if (sacar && b) quitar(s.agenda.bloques, b.id);
     Object.values(s.dias).forEach(d => d.prioridades.forEach(p => { if (p.tareaId === id) p.texto = v; })); }, "Tarea actualizada"); });
-$("e-borrar").addEventListener("click", () => { const id = editando, t = buscarEn(st.tareas, id); cerrarDialogos(); if (t) cambiar(s => quitar(s.tareas, id), "Borraste " + corto(t.texto)); });
+$("e-borrar").addEventListener("click", () => { const id = editando, t = buscarEn(st.tareas, id); cerrarDialogos(); if (t) cambiar(s => quitarTarea(s, id), "Borraste " + corto(t.texto)); });
 function abrirHabito(id, b) { const h = buscarEn(st.habitos, id); if (!h) return; editando = id; leerEditado = formHabito($("f-editar-h"), h, "Guardar", b); $("d-habito").showModal(); }
 $("f-editar-h").addEventListener("click", e => { if (!e.target.closest("[data-borrar]")) return; const id = editando, h = buscarEn(st.habitos, id); cerrarDialogos(); if (h) cambiar(s => quitar(s.habitos, id), "Borraste " + corto(h.nombre)); });
 enviar("f-editar-h", () => { const d = leerEditado && leerEditado(), id = editando; if (!d || !id) return; cerrarDialogos(); if (!buscarEn(st.habitos, id)) { toast("Ese hábito se borró en otro dispositivo."); return; } cambiar(s => { const h = buscarEn(s.habitos, id); if (h) Object.assign(h, d); }, "Hábito actualizado"); });
@@ -400,9 +419,13 @@ function pintarSincro() {
   const c = copiaAnterior(); $("f-copia").hidden = !c; if (c) $("copia-t").textContent = "De antes de la última unión o importación (" + hace(c.ts) + ").";
   const dueno = !si && cuenta(), detalle = {ok: "Sincronizado " + hace(s.ultima) + ".", pendiente: "Subiendo cambios…", sinred: "Sin conexión. Se sincroniza solo cuando vuelva.", error: sincro.FALLOS[s.fallo] || sincro.FALLOS.google,
     reconectar: "Hay que aceptar de nuevo el permiso de Google." + (s.pendiente ? " Tus cambios están guardados acá y se suben al volver a conectar." : "")}[s.e];
-  const firma = JSON.stringify([s.e, s.mail, detalle, dueno && dueno.mail]); if (firma === conexAntes) return; conexAntes = firma; // no redibujar bajo el dedo
+  const cal = calendario.estado(), calDet = {ok: cal.ultima ? "Al día " + hace(cal.ultima) + "." : "Conectando…", sinred: "Sin conexión. Se actualiza solo cuando vuelva.", reconectar: "Hay que aceptar de nuevo el permiso de Google.", error: calendario.FALLOS[cal.fallo] || calendario.FALLOS.google}[cal.e];
+  const firma = JSON.stringify([s.e, s.mail, detalle, dueno && dueno.mail, cal.e, cal.fallo, calDet]); if (firma === conexAntes) return; conexAntes = firma; // no redibujar bajo el dedo
+  const deCal = () => [el("span", null, calDet || (si ? "Es opcional. Lee tus eventos y escribe solo en un calendario nuevo, «Organizador»." : "Primero conectá Google Drive.")),
+    si && el("div", {clase: "botones"}, cal.e === "no" ? el("button", {clase: "btn pri", data: {con: "cal"}}, "Conectar Calendar") : [cal.e === "reconectar" ? el("button", {clase: "btn pri", data: {con: "cal"}}, "Volver a conectar") : el("button", {clase: "btn", data: {con: "cal-ahora"}, disabled: cal.e === "sinred"}, "Actualizar"), el("button", {clase: "btn", data: {con: "cal-salir"}}, "Desconectar")])];
   poner("l-conex", CONEXIONES.map(x => el("div", {clase: "conex"}, el("div", null, el("b", null, x.nombre), el("span", null, x.id === "drive" && si ? s.mail : x.detalle),
       x.id === "drive" && si && el("span", null, detalle), x.id === "drive" && dueno && el("span", null, "Los datos de este dispositivo son de " + (dueno.mail || "otra cuenta") + "."),
+      x.id === "calendar" && x.disponible && deCal(),
       x.id === "drive" && x.disponible && el("div", {clase: "botones"}, !si ? el("button", {clase: "btn pri", data: {con: "conectar"}}, "Conectar con Google")
         : [s.e === "reconectar" ? el("button", {clase: "btn pri", data: {con: "reconectar"}}, "Volver a conectar") : el("button", {clase: "btn", data: {con: "ahora"}, disabled: s.e === "sinred"}, "Sincronizar"), el("button", {clase: "btn", data: {con: "salir"}}, "Desconectar")])),
     !x.disponible && el("span", {clase: "tag"}, "Próximamente"))));
@@ -417,7 +440,7 @@ function preguntar(titulo, parrafos, botones) {
 const confirmar = (motivo, mail, anterior) => motivo === "otra"
   ? preguntar("Es otra cuenta", ["Los datos que ves son de " + (anterior || "otra cuenta") + " y vas a entrar con " + mail + ".", "No se mezclan: los de la cuenta anterior quedan guardados aparte en este dispositivo y vuelven si la conectás de nuevo."], [["Entrar con " + (mail || "esta cuenta"), true, "pri"], ["Cancelar", false]])
   : preguntar("Unir con tu Drive", ["Este dispositivo ya tiene " + resumen(contar(st)) + ". Se van a sumar a lo que haya en el Drive de " + mail + ", sin reemplazar nada."], [["Unir", true, "pri"], ["Cancelar", false]]);
-const AVISOS = {vuelta: "La conexión quedó por la mitad. Probá de nuevo.", servidor: "No pude completar la conexión con Google. Probá de nuevo en un rato.", permiso: "Falta el permiso de Drive. Probá de nuevo y dejá marcada la casilla.", red: "No pude conectarme con Google. Revisá tu conexión.", vencido: "Google no aceptó el acceso. Probá de nuevo.", espacio: "No queda espacio en este dispositivo para guardar otra cuenta."};
+const AVISOS = {otracuenta: "Elegiste otra cuenta. Calendar tiene que ser de la misma cuenta que tu Drive.", permisoCal: "Faltó un permiso de Calendar. Probá de nuevo y dejá marcadas todas las casillas.", vuelta: "La conexión quedó por la mitad. Probá de nuevo.", servidor: "No pude completar la conexión con Google. Probá de nuevo en un rato.", permiso: "Falta el permiso de Drive. Probá de nuevo y dejá marcada la casilla.", red: "No pude conectarme con Google. Revisá tu conexión.", vencido: "Google no aceptó el acceso. Probá de nuevo.", espacio: "No queda espacio en este dispositivo para guardar otra cuenta."};
 let conectando = false; // yendo a Google o terminando de conectar no se recarga
 function avisarConexion(e) { $("o-conex").textContent = (e && AVISOS[e.tipo]) || AVISOS.servidor; $("o-conex").hidden = false; if (location.hash !== "#ajustes") location.hash = "#ajustes"; }
 async function conectarGoogle(elegir) {
@@ -425,8 +448,19 @@ async function conectarGoogle(elegir) {
   try { const url = await sincro.irAGoogle(elegir); await soltarCampo(); if (!guardarTodo()) throw {tipo: "espacio"}; location.assign(url); } // sigue conectando: la página se va
   catch (e) { conectando = false; tomarBorrador(); avisarConexion(e); }
 }
+async function conectarCalendar(ya) {
+  if (!ya && !await preguntar("Conectar Google Calendar", ["La app va a leer tus eventos para no poner nada encima. Solo escribe en un calendario nuevo, «Organizador»: Google no la deja tocar los demás.", "Google te va a avisar que no verificó esta app. Si confiás en quien te la pasó, tocá «Configuración avanzada» y después «Ir a…». Dejá marcadas todas las casillas."], [["Seguir", true, "pri"], ["Cancelar", false]])) return;
+  if (conectando) return; $("o-conex").hidden = true; conectando = true;
+  try { const url = await calendario.irAGoogle(); await soltarCampo(); if (!guardarTodo()) throw {tipo: "espacio"}; location.assign(url); }
+  catch (e) { conectando = false; tomarBorrador(); avisarConexion(e); }
+}
+async function desconectarCalendar() {
+  if (!await preguntar("Desconectar Google Calendar", ["Tus bloques siguen en la app y el calendario «Organizador» queda en tu Google. La app deja de leer tus eventos.", "Google cuenta Drive y Calendar como un solo permiso: se quita del todo cuando desconectes Drive en tu último dispositivo."], [["Desconectar", true, "pri"], ["Cancelar", false]])) return;
+  toast(await calendario.desconectar() ? "Desconectado de Google Calendar." : "Desconectado acá. El permiso se termina de borrar cuando haya conexión.");
+}
 async function terminarConexion(vuelta) {
   conectando = true;
+  if (vuelta.con === "calendar") { try { await calendario.conectar(vuelta); toast("Conectado con Google Calendar."); } catch (e) { avisarConexion(e && e.tipo === "permiso" ? {tipo: "permisoCal"} : e); } finally { conectando = false; } return; }
   try { if (await sincro.conectar({vuelta, confirmar})) toast("Conectado con Google Drive."); }
   catch (e) { avisarConexion(e); }
   finally { conectando = false; }
@@ -435,11 +469,11 @@ async function desconectarGoogle() {
   const s = sincro.estado();
   const r = await preguntar("Desconectar Google Drive", ["En tu Drive queda la carpeta «Centro de mando» con tus datos. Tus otros dispositivos siguen conectados, salvo que elijas desconectar todos.", "En este dispositivo, elegí si querés dejarlos o borrarlos. Si la compu no es tuya, borralos. «Desconectar todos» los deja y corta también los demás.", s.pendiente && "Ojo: tenés cambios sin subir. Si los borrás de acá, se pierden."].filter(Boolean),
     [["Dejar los datos acá", "dejar", "pri"], ["Borrarlos de acá", "borrar", "peligro"], sincro.haySesion() && ["Desconectar todos", "todos"], ["Cancelar", null]].filter(Boolean));
-  if (!r) return; const listo = await sincro.desconectar({borrarDeAca: r === "borrar", todos: r === "todos"});
+  if (!r) return; if (calendario.estado().e !== "no") calendario.desconectar(); const listo = await sincro.desconectar({borrarDeAca: r === "borrar", todos: r === "todos"});
   toast(!listo ? "Desconectado acá. El permiso se termina de borrar cuando haya conexión." : r === "todos" ? "Desconectaste todos tus dispositivos. Tus datos siguen acá." : r === "borrar" ? "Desconectado. Tus datos ya no están en este dispositivo." : "Desconectado. Tus datos siguen acá.");
 }
 $("l-conex").addEventListener("click", e => { const b = e.target.closest("[data-con]"); if (!b) return;
-  ({conectar: () => conectarGoogle(true), reconectar: () => conectarGoogle(false), ahora: () => sincro.sincronizar(), salir: desconectarGoogle})[b.dataset.con](); });
+  ({conectar: () => conectarGoogle(true), reconectar: () => conectarGoogle(false), ahora: () => sincro.sincronizar(), salir: desconectarGoogle, cal: () => conectarCalendar(calendario.estado().e === "reconectar"), "cal-ahora": () => calendario.sincronizar(), "cal-salir": desconectarCalendar})[b.dataset.con](); });
 $("sync").addEventListener("click", e => { if (guardado && sincro.estado().e === "reconectar") { e.preventDefault(); conectarGoogle(false); } });
 sincro.alCambiarEstado(pintarSincro);
 const HOLA = "centro-de-mando:hola";
@@ -461,14 +495,14 @@ $("b-instalar").addEventListener("click", async () => { if (!pedido) return; ped
 let pedida = false, recargando = false, tRecarga = null;
 async function recargar() {
   clearTimeout(tRecarga); if (recargando) return;
-  if (!guardado || conectando || $("d-confirma").open || (!pedida && escribiendo())) { tRecarga = setTimeout(recargar, 1500); return; }
+  if (!guardado || conectando || $("d-confirma").open || dia.abierto() || (!pedida && escribiendo())) { tRecarga = setTimeout(recargar, 1500); return; }
   recargando = true; await soltarCampo();
   if (guardado && guardarTodo()) { location.reload(); return; }
   recargando = false; toast("Terminá lo que estás escribiendo y volvé a abrir la app para actualizarla.");
 }
 function guardarTodo() {
   const dialogo = ["d-tarea", "d-habito", "velo-q"].find(x => $(x).open) || "";
-  return guardarBorrador({agTab, filtroArea, filtroEst, habDia, qDest, dialogo, editando, nuevo: $("f-habito").borrador(), habito: dialogo === "d-habito" ? $("f-editar-h").borrador() : null});
+  return guardarBorrador({dia: dia.guardar(), agTab, filtroArea, filtroEst, habDia, qDest, dialogo, editando, nuevo: $("f-habito").borrador(), habito: dialogo === "d-habito" ? $("f-editar-h").borrador() : null});
 }
 function devolverBorrador(b) {
   const v = b.vista;
@@ -496,11 +530,12 @@ async function prepararSinInternet() {
 // ---------- Arranque ----------
 iniciar();
 const vuelta = sincro.leerVuelta(), borrador = tomarBorrador();
-if (borrador) ({agTab, filtroArea, filtroEst, habDia} = borrador.vista);
+dia.iniciar({toast, preguntar, marcarTarea, pintarConexiones: pintarSincro});
+if (borrador) { ({agTab, filtroArea, filtroEst, habDia} = borrador.vista); dia.devolver(borrador.vista.dia); }
 ir(); render(); pintarInstalar(); latido();
 if (borrador) try { devolverBorrador(borrador); } catch (e) {}
 setInterval(latido, 500);
-sincro.iniciarSincro();
+sincro.iniciarSincro(); calendario.iniciarCalendario();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { alVolver(); latido(); } });
 window.addEventListener("pageshow", e => { if (e.persisted) { conectando = false; tomarBorrador(); alVolver(); } }); // volvió atrás desde Google
 if (ilegible) toast("No pude leer los datos guardados. Dejé una copia aparte; si tenés un respaldo, importalo.");

@@ -51,6 +51,13 @@ export function cambiar(fn, aviso, natural) {
   guardar();
   avisar({aviso, local: true});
 }
+// Cambios que llegan de Google Calendar: se guardan sin tapar el Deshacer de la persona, que también los conserva.
+export function aplicarExterno(fn) {
+  refrescar();
+  const ts = Date.now(), poner = s => { const antes = clon(s); fn(s); sellar(antes, s, ts); };
+  poner(st); if (previo) poner(previo);
+  guardar(); avisar({remoto: true, local: true});
+}
 export function deshacer() {
   if (!previo) return;
   if (refrescar()) { avisar({externo: true}); return; }

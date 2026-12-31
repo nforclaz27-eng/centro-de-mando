@@ -3,7 +3,10 @@
 // En el panel de Cloudflare necesita la base D1 «DB» y dos secretos: GOOGLE_SECRETO y CLAVE. Nunca van en el código.
 const GOOGLE_ID = "521005686326-k4mppmeq7cie6e27j7u5rr14i8nqhii3.apps.googleusercontent.com"; // público, no es una clave
 const APP = "https://nforclaz27-eng.github.io/centro-de-mando/"; // única dirección que puede usarlo (env.APP_PRUEBA suma otra para probar)
-const PERMISO = "https://www.googleapis.com/auth/drive.file";
+const G = "https://www.googleapis.com/auth/", DRIVE = G + "drive.file";
+// Cada conexión pide solo lo suyo. Calendar: leer eventos y escribir nada más que en calendarios creados por la app.
+// Suma el de Drive, que la persona ya aceptó, para saber que es la misma cuenta.
+const PERMISOS = {drive: [DRIVE], calendar: [DRIVE, G + "calendar.app.created", G + "calendar.events.readonly", G + "calendar.calendarlist.readonly"]};
 const AUTORIZAR = "https://accounts.google.com/o/oauth2/v2/auth", TOKEN = "https://oauth2.googleapis.com/token", REVOCAR = "https://oauth2.googleapis.com/revoke";
 const QUIEN = "https://www.googleapis.com/drive/v3/about?fields=user(permissionId)";
 const MINUTO = 60000, DIA = 86400000;
@@ -77,9 +80,11 @@ const RUTAS = {
   // Arma la dirección de Google. «reto» es la huella de un secreto que queda en el navegador que empezó.
   async "/entrar"(c) {
     if (!esClave(c.datos.reto)) throw fallo(400, "vuelta");
+    const con = c.datos.conexion === undefined ? "drive" : c.datos.conexion;
+    if (typeof con !== "string" || !Object.hasOwn(PERMISOS, con)) throw fallo(400, "datos");
     const verificador = azar();
-    const estado = await cifrar(c.k.estado, JSON.stringify({reto: c.datos.reto, app: c.app, verificador, vence: Date.now() + 15 * MINUTO}), "estado");
-    return {estado, url: AUTORIZAR + "?" + new URLSearchParams({client_id: GOOGLE_ID, redirect_uri: c.app, response_type: "code", scope: PERMISO, access_type: "offline",
+    const estado = await cifrar(c.k.estado, JSON.stringify({con, reto: c.datos.reto, app: c.app, verificador, vence: Date.now() + 15 * MINUTO}), "estado");
+    return {estado, url: AUTORIZAR + "?" + new URLSearchParams({client_id: GOOGLE_ID, redirect_uri: c.app, response_type: "code", scope: PERMISOS[con].join(" "), access_type: "offline",
       prompt: c.datos.elegir ? "consent select_account" : "consent", state: estado, code_challenge: await huella(verificador), code_challenge_method: "S256"})};
   },
   // Google devolvió un código a la app. Solo sirve con el secreto del navegador que empezó.
@@ -90,7 +95,8 @@ const RUTAS = {
     if (e.vence < Date.now() || e.app !== c.app || e.reto !== await huella(secreto)) throw fallo(400, "vuelta");
     const {ok, j} = await pedirToken(c.env, {grant_type: "authorization_code", code: codigo, redirect_uri: c.app, code_verifier: e.verificador});
     if (!ok) throw j.error === "invalid_grant" ? fallo(400, "vuelta") : j.error === "invalid_client" ? fallo(500, "config") : fallo(502, "google");
-    if (!String(j.scope || "").split(" ").includes(PERMISO)) throw fallo(403, "permiso");
+    const dados = String(j.scope || "").split(" ");
+    if (!PERMISOS[e.con || "drive"].every(p => dados.includes(p))) throw fallo(403, "permiso");
     if (!j.refresh_token || !j.access_token) throw fallo(502, "google");
     let quien; try { quien = (await (await fetch(QUIEN, {headers: {Authorization: "Bearer " + j.access_token}, signal: AbortSignal.timeout(15000)})).json()).user.permissionId; } catch (x) {}
     if (!quien) throw fallo(502, "google");

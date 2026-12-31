@@ -19,10 +19,10 @@ const ordenar = j => ({t: j.acceso, vence: Date.now() + (Number(j.dura) - 60) * 
 
 // ---------- Ida y vuelta a Google ----------
 // Devuelve la dirección a la que hay que ir. Lo que prueba que la vuelta es de este navegador queda guardado acá.
-export async function preparar({mail, elegir}) {
+export async function preparar({mail, elegir, conexion}) {
   const secreto = base64(crypto.getRandomValues(new Uint8Array(32))), reto = base64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secreto)));
-  const {url, estado} = await pedir("/entrar", {reto, elegir: !!elegir});
-  if (!ponerLS(IDA, {secreto, estado, ts: Date.now(), hash: location.hash})) throw {tipo: "espacio"};
+  const {url, estado} = await pedir("/entrar", {reto, elegir: !!elegir, conexion: conexion || "drive"});
+  if (!ponerLS(IDA, {secreto, estado, con: conexion || "drive", ts: Date.now(), hash: location.hash})) throw {tipo: "espacio"};
   const u = new URL(url); if (mail && !elegir) u.searchParams.set("login_hint", mail); // el mail va a Google, no al servidor
   return u.href;
 }
@@ -32,13 +32,13 @@ export function leerVuelta() {
   const ida = leerLS(IDA); ponerLS(IDA, null);
   const bien = ida && ida.estado === q.get("state") && Date.now() - ida.ts < 15 * 60000;
   history.replaceState(null, "", location.pathname + ((bien && ida.hash) || ""));
-  if (!bien) return {error: "vuelta"};
-  return q.has("error") ? {error: q.get("error") === "access_denied" ? "permiso" : "google"} : {codigo: q.get("code"), estado: ida.estado, secreto: ida.secreto};
+  const con = (bien && ida.con) || "drive"; if (!bien) return {con, error: "vuelta"};
+  return q.has("error") ? {con, error: q.get("error") === "access_denied" ? "permiso" : "google"} : {con, codigo: q.get("code"), estado: ida.estado, secreto: ida.secreto};
 }
 // Cambia lo que trajo Google por {sesion, acceso}. Todavía no guarda nada: falta saber de quién es la cuenta.
 export async function canjear(vuelta) {
   if (vuelta.error) throw {tipo: vuelta.error};
-  const j = await pedir("/canjear", vuelta);
+  const j = await pedir("/canjear", {codigo: vuelta.codigo, estado: vuelta.estado, secreto: vuelta.secreto});
   return {sesion: j.sesion, acceso: ordenar(j)};
 }
 

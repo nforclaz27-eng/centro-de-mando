@@ -4,6 +4,7 @@ import {uid, clon, clave, esFecha, esObj, PESO} from "./util.js";
 const RECOMPENSAS = ["banco", "lotes", "ganado", "gastado", "inicioDia", "bonus", "sesion", "uso", "log"];
 // Partes que se comparan enteras: gana la modificada más tarde.
 export const PARTES = {
+  agenda: {leer: s => s.agenda.ajustes, poner: (s, v) => { s.agenda.ajustes = v; }},
   ajustes: {leer: s => s.pomodoro.ajustes, poner: (s, v) => { s.pomodoro.ajustes = v; }},
   recompensas: {leer: s => Object.fromEntries(RECOMPENSAS.map(k => [k, s.pomodoro[k]])), poner: (s, v) => { Object.assign(s.pomodoro, v); }},
   planes: {leer: s => s.planes, poner: (s, v) => { s.planes = v; }},
@@ -19,13 +20,14 @@ export const VERSION = 8; // misma versión que el Centro original: los respaldo
 // Los id de las áreas iniciales son fijos para que no se dupliquen entre dispositivos.
 const areasBase = () => ["Facultad", "Personal", "Trabajo", "Salud"].map(n => ({id: "area-" + n.toLowerCase(), nombre: n}));
 const ajustesBase = () => ({trabajo: 25, corto: 5, largo: 15, ciclo: 4, sonido: true, horaObjetivo: ""});
+const agendaBase = () => ({ajustes: {desde: 540, hasta: 1320}, fijos: [], bloques: []}); // horario útil, horarios fijos y bloques del día
 const LIMITES = {trabajo: [1, 120], corto: [1, 60], largo: [1, 90], ciclo: [1, 12]};
 
 export function nuevo() {
   return {version: VERSION, actualizado: 0, bandeja: [], tareas: [], areas: areasBase(), habitos: [], dias: {},
     pomodoro: {ajustes: ajustesBase(), conteo: {}, minutos: {}, bloques: {}, banco: 0, lotes: [], ganado: {}, gastado: {}, inicioDia: {}, bonus: {},
       sesion: {abierta: false, redes: 0, dia: ""}, uso: null, timer: null, log: []},
-    planes: {}, gym: {rutinas: [], activa: "", sesion: null}, estudio: {planes: [], ajustes: {}},
+    agenda: agendaBase(), planes: {}, gym: {rutinas: [], activa: "", sesion: null}, estudio: {planes: [], ajustes: {}},
     borrados: {}, mods: {}, esquema: 2};
 }
 
@@ -68,7 +70,7 @@ export function migrar(d) {
     t.subtareas = objetos(t.subtareas); ident(t.subtareas, "s");
     t.subtareas.forEach(s => { s.texto = texto(s.texto, 200); s.hecha = !!s.hecha; });
     t.hecha = !!t.hecha; t.creada = nroPositivo(t.creada); t.hechaEn = nroPositivo(t.hechaEn);
-    if ("duracion" in t && !nroPositivo(t.duracion)) delete t.duracion; // minutos, opcional; todavía no se muestra
+    if ("duracion" in t && !nroPositivo(t.duracion)) delete t.duracion; // minutos, opcional
   });
   o.habitos.forEach(h => {
     h.nombre = texto(h.nombre, 80);
@@ -109,6 +111,15 @@ export function migrar(d) {
   pn.timer = limpiarTimer(p.timer);
   o.pomodoro = pn;
 
+  const ag = o.agenda = Object.assign(agendaBase(), esObj(o.agenda) ? o.agenda : {}), aj = esObj(ag.ajustes) ? ag.ajustes : {};
+  const minuto = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
+  ag.ajustes = minuto(aj.desde, 1439) && minuto(aj.hasta, 1440) && aj.hasta > aj.desde ? Object.assign({}, aj) : agendaBase().ajustes;
+  ag.fijos = objetos(ag.fijos).filter(f => minuto(f.ini, 1439) && minuto(f.fin, 1440) && f.fin > f.ini); ident(ag.fijos, "f");
+  ag.fijos.forEach(f => { f.nombre = texto(f.nombre, 80); f.dias = Array.isArray(f.dias) ? [...new Set(f.dias.filter(x => minuto(x, 6)))] : []; });
+  ag.bloques = objetos(ag.bloques).filter(b => esFecha(b.fecha) && minuto(b.ini, 1439) && minuto(b.fin, 2880) && b.fin > b.ini); ident(ag.bloques, "q");
+  ag.bloques.forEach(b => { b.texto = texto(b.texto, 200); if (typeof b.tareaId !== "string") b.tareaId = ""; b.hecha = !!b.hecha; b.avisar = !!b.avisar; if (b.origen !== "plan") b.origen = "mano"; b.creado = nroPositivo(b.creado); });
+  [...ag.fijos, ...ag.bloques].forEach(x => { if ("mod" in x && !nroPositivo(x.mod)) delete x.mod; });
+
   if (!esObj(o.gym)) o.gym = nuevo().gym;
   if (!esObj(o.estudio)) o.estudio = nuevo().estudio;
   o.version = VERSION;
@@ -126,14 +137,14 @@ export function leerRespaldo(txt) {
     if (d[lista] === undefined) continue;
     if (!Array.isArray(d[lista]) || d[lista].some(x => !esObj(x) || typeof x[c] !== "string")) return {error: "El respaldo está dañado en «" + lista + "»."};
   }
-  for (const k of ["dias", "pomodoro", "planes", "gym", "estudio"]) if (d[k] !== undefined && !esObj(d[k])) return {error: "El respaldo está dañado en «" + k + "»."};
+  for (const k of ["dias", "pomodoro", "planes", "agenda", "gym", "estudio"]) if (d[k] !== undefined && !esObj(d[k])) return {error: "El respaldo está dañado en «" + k + "»."};
   let datos; try { datos = migrar(d); } catch (e) { return {error: "No pude leer ese respaldo: tiene datos con un formato inesperado."}; }
   datos.pomodoro.timer = null; // un temporizador viejo no tiene que seguir corriendo
   return {datos};
 }
 
 export const contar = s => ({tareas: s.tareas.length, habitos: s.habitos.length, notas: s.bandeja.length});
-export const hayDatos = s => !!(s.bandeja.length || s.tareas.length || s.habitos.length || Object.keys(s.dias).length || (s.gym.rutinas || []).length || (s.estudio.planes || []).length);
+export const hayDatos = s => !!(s.bandeja.length || s.tareas.length || s.habitos.length || s.agenda.fijos.length || Object.keys(s.dias).length || (s.gym.rutinas || []).length || (s.estudio.planes || []).length);
 
 const haceDias = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
 // Recorta lo muy viejo. No deja marcas de borrado: todos los dispositivos recortan igual.
@@ -141,6 +152,7 @@ export function podar(s) {
   const ks = Object.keys(s.dias).sort(); while (ks.length > 60) delete s.dias[ks.shift()];
   const hechas = s.tareas.filter(t => t.hecha).sort((a, b) => (b.hechaEn || 0) - (a.hechaEn || 0));
   if (hechas.length > 300) { const fuera = new Set(hechas.slice(300).map(t => t.id)); s.tareas = s.tareas.filter(t => !fuera.has(t.id)); }
+  const kb = clave(haceDias(60)); s.agenda.bloques = s.agenda.bloques.filter(b => b.fecha >= kb);
   const kl = clave(haceDias(400)), kc = clave(haceDias(120)), tl = haceDias(400).getTime();
   s.habitos.forEach(h => { h.hechos = h.hechos.filter(k => k >= kl); Object.keys(h.marcas).forEach(k => { if (k < kl) delete h.marcas[k]; }); });
   ["conteo", "minutos"].forEach(n => Object.keys(s.pomodoro[n]).forEach(k => { if (k < kc) delete s.pomodoro[n][k]; }));
@@ -174,6 +186,7 @@ export function sellar(antes, ahora, ts, natural) {
     m.forEach((v, id) => { ahora.borrados[id] = luego(Math.max(modDe(v), ahora.borrados[id] || 0)); });
   };
   ["bandeja", "tareas", "areas"].forEach(l => lista(antes[l], ahora[l], ["mod"]));
+  ["fijos", "bloques"].forEach(l => lista(antes.agenda[l], ahora.agenda[l], ["mod"]));
   lista(antes.habitos, ahora.habitos, ["mod", "hechos", "marcas"], (v, x) => {
     const cuando = k => luego((v.marcas[k] || {}).ts);
     x.marcas = Object.assign({}, v.marcas);

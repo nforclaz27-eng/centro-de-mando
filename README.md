@@ -23,6 +23,12 @@ Se acepta una sola vez por dispositivo. Si Google corta el permiso, la app muest
 
 Más detalles en la página de privacidad (`privacidad.html`).
 
+## Mi día y Google Calendar
+
+En **Mi día**, tocá **Organizar mi día**: la app propone horarios para tus tareas según la fecha de entrega y la prioridad. Podés cambiarlos, sacar lo que no quieras y aceptar.
+
+Si conectás Google Calendar en **Ajustes**, tus eventos cuentan como tiempo ocupado y los bloques aparecen en un calendario nuevo, «Organizador». Google avisa que no verificó la app: hay que tocar **Configuración avanzada** y después **Ir a…**. Sin Calendar, podés cargar tus horarios fijos a mano.
+
 ## Para quien toque el código
 
 HTML, CSS y JavaScript sin dependencias ni compilación.

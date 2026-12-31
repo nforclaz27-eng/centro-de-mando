@@ -7,6 +7,7 @@ export const canon = x => JSON.stringify(x, (k, v) => k === "actualizado" ? unde
   : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(c => [c, v[c]])) : v);
 const mayor = (x, y) => { const a = canon(x) || "", b = canon(y) || ""; return a.length !== b.length ? a.length > b.length : a >= b; };
 const elegir = (x, y, mx, my) => mx !== my ? (mx > my ? x : y) : mayor(x, y) ? x : y;
+const porId = (p, q) => p.id < q.id ? -1 : 1;
 const claves = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
 
 function unirHabito(x, y) {
@@ -48,13 +49,14 @@ export function unir(x, y) {
   o.tareas = unirLista(a.tareas, b.tareas, borrados).sort((p, q) => p.creada - q.creada || (p.id < q.id ? -1 : 1));
   o.areas = unirLista(a.areas, b.areas, borrados);
   o.habitos = unirLista(a.habitos, b.habitos, borrados, unirHabito);
+  o.agenda = Object.assign({}, b.agenda, a.agenda, {fijos: unirLista(a.agenda.fijos, b.agenda.fijos, borrados).sort(porId), bloques: unirLista(a.agenda.bloques, b.agenda.bloques, borrados).sort(porId)});
   o.dias = {};
   claves(a.dias, b.dias).forEach(k => {
     const da = a.dias[k], db = b.dias[k], l = unirLista((da || {}).prioridades || [], (db || {}).prioridades || [], borrados);
     const menor = {}; l.forEach(p => { if (p.tareaId && !(menor[p.tareaId] <= p.id)) menor[p.tareaId] = p.id; }); // la misma tarea elegida en los dos: queda una
     o.dias[k] = Object.assign({}, db, da, {prioridades: l.filter(p => !p.tareaId || menor[p.tareaId] === p.id)});
   });
-  const quedan = [o.bandeja, o.tareas, o.areas, o.habitos, ...Object.values(o.dias).map(d => d.prioridades)].flat();
+  const quedan = [o.bandeja, o.tareas, o.areas, o.habitos, o.agenda.fijos, o.agenda.bloques, ...Object.values(o.dias).map(d => d.prioridades)].flat();
   quedan.forEach(e => { delete borrados[e.id]; });
   o.borrados = borrados;
   o.pomodoro = unirPomodoro(a.pomodoro, b.pomodoro, Object.assign({}, b.pomodoro, a.pomodoro));

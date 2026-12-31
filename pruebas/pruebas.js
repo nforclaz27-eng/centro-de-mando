@@ -7,6 +7,10 @@ import {unir, canon} from "../js/unir.js";
 import {crearDrive} from "../js/conexiones/drive.js";
 import {ronda} from "../js/conexiones/ronda.js";
 import {driveFalso} from "./drive-falso.js";
+import {calendarFalso} from "./calendar-falso.js";
+import {crearCalendar, idEvento, leerEvento} from "../js/conexiones/calendar.js";
+import {conciliar} from "../js/conexiones/conciliar.js";
+import {proponer, aplicar, malPuestos, nuevoBloque, aHora} from "../js/organizador.js";
 const res = [];
 const pruebaA = async (n, f) => { try { await f(); res.push([true, n]); } catch (e) { res.push([false, n + ": " + (e.message || JSON.stringify(e))]); } };
 const prueba = (n, f) => { try { f(); res.push([true, n]); } catch (e) { res.push([false, n + ": " + e.message]); } };
@@ -84,6 +88,49 @@ await pruebaA("Drive: un archivo dañado se aparta y no se pierde", async () => 
 await pruebaA("Drive: no pisa datos de una versión más nueva", async () => { const D = driveFalso(), pc = equipo(D, v8()); await pc.sinc(); const f = D.vivos("datos")[0]; f.txt = JSON.stringify(Object.assign(v8(), {version: 9})); f.rev = "z"; let t; try { await pc.sinc(); } catch (e) { t = e.tipo; } igual(t, "version"); ok(f.txt.includes('"version":9')); });
 await pruebaA("Drive: acceso vencido, límite de uso y disco lleno", async () => { const D = driveFalso(), pc = equipo(D, v8()), err = (s, r) => new Response(JSON.stringify({error: {errors: [{reason: r}]}}), {status: s}), tipo = async () => { try { await pc.sinc(); return "bien"; } catch (e) { return e.tipo; } };
   D.fallar = () => err(401, "authError"); igual(await tipo(), "vencido"); let n = 0; D.fallar = () => n++ < 2 ? err(429, "rateLimitExceeded") : null; igual(await tipo(), "bien"); pc.editar(s => nuevaTarea(s, "x")); D.fallar = (m) => m === "PATCH" ? err(403, "storageQuotaExceeded") : null; igual(await tipo(), "lleno"); ok(pc.pend); D.fallar = null; igual(await tipo(), "bien"); ok(!pc.pend); });
+
+// ---------- Mi día ----------
+const LUN = "2026-01-05", YA = {hoy: LUN, min: 0};
+const dia = f => { const s = nuevo(); s.agenda.ajustes = {desde: 540, hasta: 1320}; f && f(s); return s; };
+const tar = (s, id, o) => { const t = nuevaTarea(s, id, o); t.id = id; t.creada = s.tareas.length; return t; };
+const ev = (ini, fin, o) => Object.assign({id: "e" + ini, texto: "E", ini, fin, ocupa: true}, o);
+const h = l => l.map(x => x.tareaId + " " + aHora(x.ini) + "-" + aHora(x.fin)).join(", ");
+prueba("organiza por entrega y prioridad, con 15 minutos en el medio", () => { const s = dia(s => { tar(s, "sinfecha", {prioridad: "alta"}); tar(s, "media", {fecha: "2026-01-08"}); tar(s, "alta", {fecha: "2026-01-08", prioridad: "alta", duracion: 60}); tar(s, "vence", {fecha: LUN, prioridad: "baja"}); });
+  igual(h(proponer(s, LUN, [], YA).items), "vence 09:00-09:30, alta 09:45-10:45, media 11:00-11:30, sinfecha 11:45-12:15"); });
+prueba("no pisa eventos, horarios fijos ni bloques puestos a mano", () => { const s = dia(s => { for (let i = 0; i < 9; i++) tar(s, "t" + i, {duracion: 45}); s.agenda.fijos.push({id: "f", nombre: "Clase", dias: [1], ini: 600, fin: 720}); nuevoBloque(s, {fecha: LUN, ini: 900, fin: 960, texto: "a mano"}); }), e = [ev(780, 840), ev(0, 1440, {ocupa: false, todoElDia: true}), ev(1000, 1010, {ocupa: false})], p = proponer(s, LUN, e, YA);
+  ok(p.items.length > 4); p.items.forEach(x => [[600, 720], [780, 840], [900, 960]].forEach(([a, b]) => ok(x.fin + 15 <= a || x.ini >= b + 15, h([x])))); p.items.slice(1).forEach((x, i) => ok(x.ini >= p.items[i].fin + 15)); igual(malPuestos(s, p, e, YA), []); });
+prueba("usa como mucho el 70 % de lo libre y dice qué no entra", () => { const s = dia(s => { s.agenda.ajustes = {desde: 540, hasta: 740}; for (let i = 0; i < 6; i++) tar(s, "t" + i); }), p = proponer(s, LUN, [], YA); igual([p.libre, p.tope, p.usado, p.items.length, p.sobran.length], [200, 140, 120, 4, 2]); });
+prueba("una tarea larga que no entra no frena a las demás", () => { const s = dia(s => { s.agenda.ajustes = {desde: 540, hasta: 720}; tar(s, "larga", {fecha: LUN, duracion: 170}); tar(s, "corta"); }), p = proponer(s, LUN, [], YA); igual([h(p.items), p.sobran], ["corta 09:00-09:30", ["larga"]]); });
+prueba("si el día ya empezó, arranca desde ahora", () => { const s = dia(s => tar(s, "a")); igual(h(proponer(s, LUN, [], {hoy: LUN, min: 782}).items), "a 13:05-13:35"); igual(h(proponer(s, "2026-01-06", [], {hoy: LUN, min: 782}).items), "a 09:00-09:30"); igual(proponer(s, LUN, [], {hoy: LUN, min: 1330}).items, []); });
+prueba("reorganizar mueve solo lo pendiente que puso la app", () => { const s = dia(s => { ["hecha", "curso", "atras", "luego", "mano"].forEach(x => tar(s, x)); const b = (id, ini, o) => { nuevoBloque(s, Object.assign({fecha: LUN, ini, fin: ini + 30, texto: id, tareaId: id, origen: "plan"}, o)).id = "b" + id; };
+    b("hecha", 540); b("curso", 710); b("atras", 600, {fecha: "2026-01-02"}); b("luego", 1000); b("mano", 780, {origen: "mano"}); s.tareas[0].hecha = true; }), ya = {hoy: LUN, min: 720}, p = proponer(s, LUN, [], ya);
+  igual(p.items.map(x => x.tareaId).sort(), ["atras", "luego"]); aplicar(s, p, ya); igual(s.agenda.bloques.length, 5); const de = id => s.agenda.bloques.find(b => b.id === id); igual([de("bhecha").ini, de("bcurso").ini, de("bmano").ini, de("batras").fecha], [540, 710, 780, LUN]);
+  const q = clon(s.agenda.bloques); aplicar(s, proponer(s, LUN, [], ya), ya); igual(s.agenda.bloques, q); });
+prueba("organizar mañana no toca lo de hoy", () => { const s = dia(s => { tar(s, "hoy"); tar(s, "otra"); nuevoBloque(s, {fecha: LUN, ini: 900, fin: 930, texto: "hoy", tareaId: "hoy", origen: "plan"}); }), p = proponer(s, "2026-01-06", [], YA); igual(h(p.items), "otra 09:00-09:30"); aplicar(s, p, YA); igual(s.agenda.bloques.length, 2); });
+prueba("marca lo que quedó encimado a mano", () => { const s = dia(s => { tar(s, "a"); tar(s, "b"); tar(s, "c"); }), p = proponer(s, LUN, [ev(700, 760)], YA); p.items[1].ini = 555; p.items[1].fin = 600; igual(malPuestos(s, p, [ev(700, 760)], YA), [0, 1]); });
+prueba("un bloque que pasa la medianoche ocupa el día siguiente", () => { const s = dia(s => { s.agenda.ajustes = {desde: 0, hasta: 600}; tar(s, "a"); nuevoBloque(s, {fecha: LUN, ini: 1400, fin: 1500, texto: "largo"}); }); igual(h(proponer(s, "2026-01-06", [], YA).items), "a 01:15-01:45"); });
+prueba("la agenda rara o vieja no rompe nada", () => { const d = migrar({tareas: [], agenda: {ajustes: {desde: 900, hasta: 100}, fijos: [1, {nombre: "x", ini: 5, fin: 2}, {nombre: "ok", ini: 60, fin: 120, dias: [1, 9, "2"]}], bloques: [{fecha: "no", ini: 1, fin: 2}, {fecha: LUN, ini: 1.5, fin: 9}, {fecha: LUN, ini: 1, fin: 9, texto: 5}]}}).agenda; igual([d.ajustes, d.fijos.length, d.fijos[0].dias, d.bloques.length, d.bloques[0].texto], [{desde: 540, hasta: 1320}, 1, [1], 1, "5"]); igual(migrar({agenda: 7}).agenda, nuevo().agenda); });
+prueba("dos dispositivos organizan a la vez y no se pierde nada", () => { let a = nuevo(); const b = clon(a); editar(a, s => { nuevoBloque(s, {fecha: LUN, ini: 1, fin: 2, texto: "A"}); }); editar(b, s => { nuevoBloque(s, {fecha: LUN, ini: 3, fin: 4, texto: "B"}); s.agenda.ajustes = {desde: 600, hasta: 700}; }); const m = unir(a, b); igual(canon(m), canon(unir(b, a))); igual([m.agenda.bloques.length, m.agenda.ajustes.desde], [2, 600]);
+  editar(a = m, s => { s.agenda.bloques = s.agenda.bloques.filter(x => x.texto !== "B"); }); igual(unir(a, b).agenda.bloques.map(x => x.texto), ["A"]); });
+
+// ---------- Google Calendar ----------
+const CORTE = "2026-01-04", meta0 = () => ({vistos: {}, tirados: {}});
+const google = (s, b, o) => { const e = Object.assign({id: idEvento(b.id), vivo: true, mod: 1, bloque: b.id, lugar: {fecha: b.fecha, ini: b.ini, fin: b.fin}}, o); return new Map([[e.id, e]]); };
+const uno = o => { const s = nuevo(), b = nuevoBloque(s, Object.assign({fecha: LUN, ini: 600, fin: 660, texto: "x"}, o)); b.mod = 100; return {s, b, v: {vistos: {[b.id]: [LUN + "|600|660", "x", false]}, tirados: {}}}; };
+const que = r => Object.entries(r).filter(([k, x]) => k !== "vistos" && x.length).map(([k]) => k).join();
+prueba("el id del evento es válido para Google y siempre el mismo", () => { ok(/^[a-v0-9]{5,}$/.test(idEvento("mz9ñ-x"))); igual(idEvento("a1"), idEvento("a1")); });
+prueba("nuevo se crea, igual no hace nada", () => { const {s, b, v} = uno(); igual(que(conciliar(s, new Map(), meta0(), CORTE)), "crear"); igual(que(conciliar(s, google(s, b), v, CORTE)), ""); });
+prueba("movido en Google: se toma. Movido en la app: se manda", () => { let {s, b, v} = uno(); const l = {fecha: LUN, ini: 700, fin: 760}; let r = conciliar(s, google(s, b, {lugar: l}), v, CORTE); igual([que(r), r.tomar[0].ini], ["tomar", 700]);
+  const g = google(s, b); b.ini = 540; r = conciliar(s, g, v, CORTE); igual([que(r), r.cambiar[0].que], ["cambiar", {lugar: 1}]); });
+prueba("movido en los dos: gana el último", () => { const {s, b, v} = uno(), g = m => google(s, b, {mod: m, lugar: {fecha: LUN, ini: 700, fin: 760}}); const a = g(50), c = g(500); b.ini = 540; igual([que(conciliar(s, a, v, CORTE)), que(conciliar(s, c, v, CORTE))], ["cambiar", "tomar"]); });
+prueba("borrado en Google sale de la app; deshacer lo trae de vuelta", () => { const {s, b, v} = uno(), g = google(s, b, {vivo: false, mod: 200}); igual(que(conciliar(s, g, v, CORTE)), "sacar"); igual(que(conciliar(s, g, {vistos: {}, tirados: {[b.id]: 1}}, CORTE)), "cambiar"); igual(que(conciliar(s, g, meta0(), CORTE)), "sacar"); });
+prueba("borra en Google solo lo propio que consta borrado", () => { const {s, b} = uno(), g = google(s, b); s.agenda.bloques = []; igual(que(conciliar(s, g, meta0(), CORTE)), ""); s.borrados[b.id] = 5; igual(que(conciliar(s, g, meta0(), CORTE)), "quitar"); g.get(idEvento(b.id)).id = "copiado"; igual(que(conciliar(s, g, meta0(), CORTE)), ""); });
+prueba("una respuesta vieja de Google no deshace lo último", () => { const {s, b, v} = uno(); v.vistos[b.id] = [LUN + "|600|660", "x", false, 900]; igual(que(conciliar(s, google(s, b, {mod: 800, lugar: {fecha: LUN, ini: 1, fin: 61}}), v, CORTE)), ""); });
+await pruebaA("Calendar: escribe solo en Organizador, sin avisos y sin duplicar", async () => { const C = calendarFalso("u@x.test"), api = crearCalendar("t", {pedir: C.fetch, pausa: 1}), cal = await api.crearCalendario(), b = {id: "b1", fecha: LUN, ini: 1410, fin: 1500, texto: "<b>x</b>", avisar: false};
+  ok(await api.crear(cal, b)); igual(await api.crear(cal, b), null); const [e] = await api.eventos(cal, new Date(2026, 0, 1)); igual([e.lugar, e.bloque, e.texto], [{fecha: LUN, ini: 1410, fin: 1500}, "b1", "<b>x</b>"]); igual([...C.org().ev.values()][0].reminders, {useDefault: false, overrides: []});
+  await api.cambiar(cal, Object.assign(b, {avisar: true}), {avisar: 1}); igual([...C.org().ev.values()][0].reminders.overrides.length, 1); await api.borrar(cal, idEvento("b1")); await api.borrar(cal, idEvento("b1")); ok(await api.cambiar(cal, b, {lugar: 1})); igual([...C.org().ev.values()][0].status, "confirmed");
+  let f = ""; try { await api.crear("u@x.test", b); } catch (x) { f = x.tipo; } igual(f, "vencido"); igual((await api.calendarios()).map(c => [c.propio, c.ver]), [[false, true], [true, true]]); });
+prueba("lee eventos raros sin romperse", () => { igual(leerEvento({id: "a", status: "cancelled"}).vivo, false); igual(leerEvento({id: "a", start: {date: LUN}, end: {date: "2026-01-06"}}).lugar, null); ok(!leerEvento({id: "a", transparency: "transparent", start: {dateTime: "2026-01-05T10:00:00Z"}, end: {dateTime: "2026-01-05T11:00:00Z"}}).ocupa); ok(leerEvento({id: "a", attendees: [{self: true, responseStatus: "declined"}]}).rechazado); });
 
 document.getElementById("total").textContent = res.filter(r => r[0]).length + " de " + res.length + " bien";
 document.getElementById("lista").replaceChildren(...res.map(([b, n]) => { const li = document.createElement("li"); li.textContent = (b ? "✓ " : "✗ ") + n; return li; }));
