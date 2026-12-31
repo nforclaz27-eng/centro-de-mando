@@ -19,7 +19,7 @@ Se guardan en tu dispositivo. Para tener una copia, tocá el botón de agregar (
 2. Elegí tu cuenta y aceptá el permiso. Alcanza solo a los archivos que crea la app.
 3. Hacé lo mismo en tus otros dispositivos, con la misma cuenta.
 
-Google pide renovar el acceso cada tanto: cuando diga **Reconectar**, tocalo. Mientras tanto la app sigue andando y no se pierde nada.
+Se acepta una sola vez por dispositivo. Si Google corta el permiso, la app muestra **Volver a conectar**: tocalo cuando puedas. Mientras tanto sigue andando y no se pierde nada.
 
 Más detalles en la página de privacidad (`privacidad.html`).
 
@@ -30,6 +30,8 @@ HTML, CSS y JavaScript sin dependencias ni compilación.
 - Probar: `python -m http.server 8123` y abrir `http://localhost:8123`.
 - Pruebas: abrir `http://localhost:8123/pruebas/`.
 - Al publicar cambios, subir `VERSION` en `sw.js`. Si se agrega un archivo, sumarlo a la lista de ahí.
+- `servidor/worker.js` corre en Cloudflare Workers y solo mantiene la conexión con Google. Necesita una base D1 llamada `DB` y los secretos `GOOGLE_SECRETO` y `CLAVE` (32 bytes al azar en base64). Se cargan en el panel de Cloudflare, nunca en el código.
+- La dirección del servidor va en `js/config.js` y en `connect-src`, en `index.html`.
 - Nunca subir respaldos ni datos personales.
 
 Tipografías Geist y Geist Mono, con licencia SIL Open Font (`fuentes/LICENCIA.txt`).

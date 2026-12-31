@@ -1,5 +1,4 @@
 // Archivos de la app en el Drive de la persona. Solo ve lo que creó la propia app (permiso drive.file).
-export const PERMISO = "https://www.googleapis.com/auth/drive.file";
 const API = "https://www.googleapis.com/drive/v3/", SUBIR = "https://www.googleapis.com/upload/drive/v3/files";
 const CARPETA = "Centro de mando", ARCHIVO = "centro-de-mando.json", TIPO_CARPETA = "application/vnd.google-apps.folder";
 const marca = v => ({centroDeMando: v});

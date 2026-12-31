@@ -174,7 +174,6 @@ function ir() {
   document.body.dataset.v = v;
   document.querySelectorAll("nav a").forEach(a => a.dataset.a === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (v === "agregar") mostrarAgregar();
-  if (v === "ajustes") sincro.prepararGoogle();
   if (vistaActual && vistaActual !== v) $("main").focus({preventScroll: true});
   vistaActual = v; window.scrollTo(0, 0);
 }
@@ -400,12 +399,12 @@ function pintarSincro() {
   $("a-datos").textContent = si ? "Quedan guardados en este dispositivo y en la carpeta «Centro de mando» de tu Drive." : "Quedan guardados en este navegador. Si borrás los datos del sitio, se pierden: exportá un respaldo cada tanto.";
   const c = copiaAnterior(); $("f-copia").hidden = !c; if (c) $("copia-t").textContent = "De antes de la última unión o importación (" + hace(c.ts) + ").";
   const dueno = !si && cuenta(), detalle = {ok: "Sincronizado " + hace(s.ultima) + ".", pendiente: "Subiendo cambios…", sinred: "Sin conexión. Se sincroniza solo cuando vuelva.", error: sincro.FALLOS[s.fallo] || sincro.FALLOS.google,
-    reconectar: "Google pide renovar el acceso cada tanto." + (s.pendiente ? " Tus cambios están guardados acá y se suben al reconectar." : "")}[s.e];
+    reconectar: "Google cortó el permiso y hay que aceptarlo de nuevo." + (s.pendiente ? " Tus cambios están guardados acá y se suben al volver a conectar." : "")}[s.e];
   const firma = JSON.stringify([s.e, s.mail, detalle, dueno && dueno.mail]); if (firma === conexAntes) return; conexAntes = firma; // no redibujar bajo el dedo
   poner("l-conex", CONEXIONES.map(x => el("div", {clase: "conex"}, el("div", null, el("b", null, x.nombre), el("span", null, x.id === "drive" && si ? s.mail : x.detalle),
       x.id === "drive" && si && el("span", null, detalle), x.id === "drive" && dueno && el("span", null, "Los datos de este dispositivo son de " + (dueno.mail || "otra cuenta") + "."),
       x.id === "drive" && x.disponible && el("div", {clase: "botones"}, !si ? el("button", {clase: "btn pri", data: {con: "conectar"}}, "Conectar con Google")
-        : [s.e === "reconectar" ? el("button", {clase: "btn pri", data: {con: "reconectar"}}, "Reconectar") : el("button", {clase: "btn", data: {con: "ahora"}, disabled: s.e === "sinred"}, "Sincronizar"), el("button", {clase: "btn", data: {con: "salir"}}, "Desconectar")])),
+        : [s.e === "reconectar" ? el("button", {clase: "btn pri", data: {con: "reconectar"}}, "Volver a conectar") : el("button", {clase: "btn", data: {con: "ahora"}, disabled: s.e === "sinred"}, "Sincronizar"), el("button", {clase: "btn", data: {con: "salir"}}, "Desconectar")])),
     !x.disponible && el("span", {clase: "tag"}, "Próximamente"))));
 }
 // Pregunta con botones. Devuelve el valor elegido, o null si se cierra.
@@ -418,19 +417,26 @@ function preguntar(titulo, parrafos, botones) {
 const confirmar = (motivo, mail, anterior) => motivo === "otra"
   ? preguntar("Es otra cuenta", ["Los datos que ves son de " + (anterior || "otra cuenta") + " y vas a entrar con " + mail + ".", "No se mezclan: los de la cuenta anterior quedan guardados aparte en este dispositivo y vuelven si la conectás de nuevo."], [["Entrar con " + (mail || "esta cuenta"), true, "pri"], ["Cancelar", false]])
   : preguntar("Unir con tu Drive", ["Este dispositivo ya tiene " + resumen(contar(st)) + ". Se van a sumar a lo que haya en el Drive de " + mail + ", sin reemplazar nada."], [["Unir", true, "pri"], ["Cancelar", false]]);
-const AVISOS = {bloqueada: "El navegador bloqueó la ventana de Google. Permitila y probá de nuevo.", permiso: "Falta el permiso de Drive. Probá de nuevo y dejá marcada la casilla.", red: "No pude conectarme con Google. Revisá tu conexión.", vencido: "Google no aceptó el acceso. Probá de nuevo.", espacio: "No queda espacio en este dispositivo para guardar otra cuenta."};
-let conectando = false; // con la ventana de Google abierta no se recarga
+const AVISOS = {vuelta: "La conexión quedó por la mitad. Probá de nuevo.", servidor: "No pude completar la conexión con Google. Probá de nuevo en un rato.", permiso: "Falta el permiso de Drive. Probá de nuevo y dejá marcada la casilla.", red: "No pude conectarme con Google. Revisá tu conexión.", vencido: "Google no aceptó el acceso. Probá de nuevo.", espacio: "No queda espacio en este dispositivo para guardar otra cuenta."};
+let conectando = false; // yendo a Google o terminando de conectar no se recarga
+function avisarConexion(e) { $("o-conex").textContent = (e && AVISOS[e.tipo]) || AVISOS.servidor; $("o-conex").hidden = false; if (location.hash !== "#ajustes") location.hash = "#ajustes"; }
 async function conectarGoogle(elegir) {
-  $("o-conex").hidden = true; conectando = true;
-  try { if (await sincro.conectar({elegir, confirmar})) toast("Conectado con Google Drive."); }
-  catch (e) { if (e && e.tipo === "cerrada") return; $("o-conex").textContent = (e && AVISOS[e.tipo]) || "No se pudo conectar con Google. Probá de nuevo en un rato."; $("o-conex").hidden = false; if (location.hash !== "#ajustes") location.hash = "#ajustes"; }
+  if (conectando) return; $("o-conex").hidden = true; conectando = true;
+  try { const url = await sincro.irAGoogle(elegir); await soltarCampo(); if (!guardarTodo()) throw {tipo: "espacio"}; location.assign(url); } // sigue conectando: la página se va
+  catch (e) { conectando = false; tomarBorrador(); avisarConexion(e); }
+}
+async function terminarConexion(vuelta) {
+  conectando = true;
+  try { if (await sincro.conectar({vuelta, confirmar})) toast("Conectado con Google Drive."); }
+  catch (e) { avisarConexion(e); }
   finally { conectando = false; }
 }
 async function desconectarGoogle() {
   const s = sincro.estado();
-  const r = await preguntar("Desconectar Google Drive", ["En tu Drive queda la carpeta «Centro de mando» con tus datos. Tus otros dispositivos siguen conectados.", "En este dispositivo, elegí si querés dejarlos o borrarlos. Si la compu no es tuya, borralos.", s.pendiente && "Ojo: tenés cambios sin subir. Si los borrás de acá, se pierden."].filter(Boolean),
-    [["Dejar los datos acá", "dejar", "pri"], ["Borrarlos de acá", "borrar", "peligro"], ["Cancelar", null]]);
-  if (!r) return; await sincro.desconectar(r === "borrar"); toast(r === "borrar" ? "Desconectado. Tus datos ya no están en este dispositivo." : "Desconectado. Tus datos siguen acá.");
+  const r = await preguntar("Desconectar Google Drive", ["En tu Drive queda la carpeta «Centro de mando» con tus datos. Tus otros dispositivos siguen conectados, salvo que elijas desconectar todos.", "En este dispositivo, elegí si querés dejarlos o borrarlos. Si la compu no es tuya, borralos. «Desconectar todos» los deja y corta también los demás.", s.pendiente && "Ojo: tenés cambios sin subir. Si los borrás de acá, se pierden."].filter(Boolean),
+    [["Dejar los datos acá", "dejar", "pri"], ["Borrarlos de acá", "borrar", "peligro"], sincro.haySesion() && ["Desconectar todos", "todos"], ["Cancelar", null]].filter(Boolean));
+  if (!r) return; const listo = await sincro.desconectar({borrarDeAca: r === "borrar", todos: r === "todos"});
+  toast(!listo ? "Desconectado acá. El permiso se termina de borrar cuando haya conexión." : r === "todos" ? "Desconectaste todos tus dispositivos. Tus datos siguen acá." : r === "borrar" ? "Desconectado. Tus datos ya no están en este dispositivo." : "Desconectado. Tus datos siguen acá.");
 }
 $("l-conex").addEventListener("click", e => { const b = e.target.closest("[data-con]"); if (!b) return;
   ({conectar: () => conectarGoogle(true), reconectar: () => conectarGoogle(false), ahora: () => sincro.sincronizar(), salir: desconectarGoogle})[b.dataset.con](); });
@@ -457,9 +463,12 @@ async function recargar() {
   clearTimeout(tRecarga); if (recargando) return;
   if (!guardado || conectando || $("d-confirma").open || (!pedida && escribiendo())) { tRecarga = setTimeout(recargar, 1500); return; }
   recargando = true; await soltarCampo();
-  const dialogo = ["d-tarea", "d-habito", "velo-q"].find(x => $(x).open) || "";
-  if (guardado && guardarBorrador({agTab, filtroArea, filtroEst, habDia, qDest, dialogo, editando, nuevo: $("f-habito").borrador(), habito: dialogo === "d-habito" ? $("f-editar-h").borrador() : null})) { location.reload(); return; }
+  if (guardado && guardarTodo()) { location.reload(); return; }
   recargando = false; toast("Terminá lo que estás escribiendo y volvé a abrir la app para actualizarla.");
+}
+function guardarTodo() {
+  const dialogo = ["d-tarea", "d-habito", "velo-q"].find(x => $(x).open) || "";
+  return guardarBorrador({agTab, filtroArea, filtroEst, habDia, qDest, dialogo, editando, nuevo: $("f-habito").borrador(), habito: dialogo === "d-habito" ? $("f-editar-h").borrador() : null});
 }
 function devolverBorrador(b) {
   const v = b.vista;
@@ -486,15 +495,16 @@ async function prepararSinInternet() {
 
 // ---------- Arranque ----------
 iniciar();
-const borrador = tomarBorrador();
+const vuelta = sincro.leerVuelta(), borrador = tomarBorrador();
 if (borrador) ({agTab, filtroArea, filtroEst, habDia} = borrador.vista);
 ir(); render(); pintarInstalar(); latido();
 if (borrador) try { devolverBorrador(borrador); } catch (e) {}
 setInterval(latido, 500);
 sincro.iniciarSincro();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { alVolver(); latido(); } });
-window.addEventListener("pageshow", e => { if (e.persisted) alVolver(); });
+window.addEventListener("pageshow", e => { if (e.persisted) { conectando = false; tomarBorrador(); alVolver(); } }); // volvió atrás desde Google
 if (ilegible) toast("No pude leer los datos guardados. Dejé una copia aparte; si tenés un respaldo, importalo.");
-else { let visto = false; try { visto = !!localStorage.getItem(HOLA); } catch (e) {} if (primeraVez && !visto) { $("d-hola").showModal(); sincro.prepararGoogle(); } }
+else { let visto = false; try { visto = !!localStorage.getItem(HOLA); } catch (e) {} if (primeraVez && !visto) { $("d-hola").showModal(); } }
+if (vuelta) terminarConexion(vuelta);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 prepararSinInternet();
