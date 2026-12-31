@@ -30,7 +30,7 @@ export function crearCalendar(token, opciones) {
   const eventos = cal => API + "calendars/" + enc(cal) + "/events";
   return {
     async calendarios() { return (await todo(API + "users/me/calendarList", {maxResults: "250"}, "id,summary,summaryOverride,description,primary,selected,accessRole"))
-      .map(c => ({id: c.id, nombre: c.summaryOverride || c.summary || "", propio: c.accessRole === "owner" && (c.description || "").includes(MARCA), ver: !!(c.selected || c.primary)})); },
+      .map(c => ({id: c.id, nombre: c.primary ? "Google Calendar" : c.summaryOverride || c.summary || "", propio: c.accessRole === "owner" && (c.description || "").includes(MARCA), ver: !!(c.selected || c.primary)})); },
     async crearCalendario() { return (await json(API + "calendars", conJSON("POST", {summary: "Organizador", description: MARCA + ". Acá van los bloques que armás en la app.", timeZone: zona()}))).id; },
     // «borrados»: incluye los eliminados, para enterarse de lo que se sacó en Google.
     async eventos(cal, desde, hasta, borrados) { return (await todo(eventos(cal), Object.assign({singleEvents: "true", maxResults: "2500", timeMin: desde.toISOString()}, hasta && {timeMax: hasta.toISOString()}, borrados && {showDeleted: "true"}),
