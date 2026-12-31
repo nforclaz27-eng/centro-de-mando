@@ -33,6 +33,8 @@ function siguiente(aj, t) {
   const c = t.ciclo + 1;
   return c >= aj.ciclo ? listo(aj, "largo", 0) : listo(aj, "corto", c);
 }
+// Cierre automático: queda fechado cuando terminó, para no pisar un bloque que ya arrancó en otro dispositivo.
+export const alTerminar = (aj, x) => Object.assign(siguiente(aj, x), {rev: x.fin + 0.5});
 export function saltar() { const t = actual(); cambiar(s => { s.pomodoro.timer = siguiente(s.pomodoro.ajustes, t); }, "Saltaste el " + MODOS[t.modo].toLowerCase()); }
 
 // Cierra un bloque terminado. El id evita contarlo dos veces si la app está abierta en dos lugares.
@@ -50,7 +52,7 @@ export function revisar() {
       P.conteo[k] = (P.conteo[k] || 0) + 1;
       P.minutos[k] = (P.minutos[k] || 0) + r.min;
     }
-    P.timer = siguiente(P.ajustes, x);
+    P.timer = alTerminar(P.ajustes, x);
   });
   return r;
 }

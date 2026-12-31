@@ -1,10 +1,11 @@
 // Pantallas y acciones.
 import {$, el, uid, clave, esFecha, plural, lineas, DIAS, INI, SEM, MESES} from "./util.js";
 import {leerRespaldo, contar, hayDatos, nuevaTarea, limitar} from "./datos.js";
-import {st, guardado, primeraVez, ilegible, iniciar, cambiar, deshacer, reemplazar, borrarTodo, alCambiar, alVolver} from "./estado.js";
+import {st, guardado, primeraVez, ilegible, iniciar, cambiar, deshacer, reemplazar, borrarTodo, alCambiar, alVolver, copiaAnterior, cuenta} from "./estado.js";
 import {racha, tipoDe, describir, habitosDel, fechaLinda, ordenTareas} from "./calculos.js";
 import * as pomo from "./pomodoro.js";
-import {CONEXIONES} from "./conexiones.js";
+import {CONEXIONES} from "./conexiones/index.js";
+import * as sincro from "./conexiones/sincro.js";
 
 const area = id => st.areas.find(a => a.id === id);
 const buscarEn = (lista, id) => lista.find(x => x.id === id);
@@ -26,9 +27,10 @@ function toast(t, boton, accion) {
 function cerrarToast() { $("toast").hidden = true; accionToast = null; }
 $("toast-b").addEventListener("click", () => { const f = accionToast; cerrarToast(); if (f) f(); });
 // El Deshacer visible siempre corresponde al último cambio: cualquier otro cambio lo cierra.
-alCambiar(({aviso, externo}) => {
+alCambiar(({aviso, externo, remoto, ajeno}) => {
+  if (ajeno) { pintarSincro(); return; } // otra ventana cambió algo de la conexión
   if (aviso) toast(aviso, "Deshacer", deshacer);
-  else if (accionToast === deshacer) cerrarToast();
+  else if (accionToast === deshacer && !remoto) cerrarToast();
   if (externo) cerrarDialogos();
   render();
 });
@@ -40,9 +42,7 @@ const claveFoco = n => n && n.dataset && n.dataset.act ? [n.dataset.act, n.datas
 function render() {
   const foco = claveFoco(document.activeElement), hoy = new Date(), k = diaActual = clave(hoy);
   $("fecha").textContent = DIAS[hoy.getDay()] + " " + hoy.getDate() + " de " + MESES[hoy.getMonth()];
-  $("sync").dataset.e = guardado ? "ok" : "error";
-  $("sync-t").textContent = guardado ? "Ajustes" : "No se guarda";
-  $("a-estado").textContent = guardado ? "Todo guardado en este dispositivo." : "El navegador no deja guardar. Descargá un respaldo antes de cerrar.";
+  pintarSincro();
   renderInicio(hoy, k); renderTareas(k); renderHabitos(hoy); renderBandeja(); renderAgregar(k); pintarPomo();
   if (foco) { const n = [...document.querySelectorAll("[data-act],[data-area]")].find(x => claveFoco(x) === foco && x.offsetParent); if (n) n.focus({preventScroll: true}); }
 }
@@ -121,10 +121,12 @@ function renderAgregar(k) {
   $("p-lugar").textContent = lleno ? "Ya tenés 3 prioridades para hoy. Quitá una en Inicio si querés cambiarla." : "Prioridad " + (pr.length + 1) + " de 3. Aparecen arriba de los bloques.";
   const libres = st.tareas.filter(t => !t.hecha && !pr.some(p => p.tareaId === t.id)).sort(ordenTareas);
   $("f-prio-tarea").hidden = lleno || !libres.length;
+  const traer = $("s-prio-tarea").value;
   poner("s-prio-tarea", el("option", {value: ""}, "O traé una tarea pendiente…"), libres.map(t => el("option", {value: t.id}, t.texto)));
+  if (libres.some(t => t.id === traer)) $("s-prio-tarea").value = traer;
   if (areaElegida === null || (areaElegida && !area(areaElegida))) areaElegida = st.areas[0] ? st.areas[0].id : "";
   poner("i-t-area", opcionesArea(areaElegida)); $("i-t-area").value = areaElegida;
-  poner("l-areas", st.areas.length ? st.areas.map(a => el("div", {clase: "fila"}, el("input", {clase: "in plano", value: a.nombre, maxlength: 40, data: {act: "area-n", id: a.id}, "aria-label": "Nombre del área"}),
+  if (!($("l-areas").contains(document.activeElement) && document.activeElement.matches("input"))) poner("l-areas", st.areas.length ? st.areas.map(a => el("div", {clase: "fila"}, el("input", {clase: "in plano", value: a.nombre, maxlength: 40, data: {act: "area-n", id: a.id}, "aria-label": "Nombre del área"}),
     el("span", {clase: "meta"}, plural(st.tareas.filter(t => t.area === a.id && !t.hecha).length, "tarea", "tareas")),
     el("button", {clase: "ico", data: {act: "area-del", id: a.id}, "aria-label": "Borrar área " + a.nombre}, "✕"))) : vacio("Sin áreas."));
 }
@@ -138,6 +140,7 @@ function ir() {
   document.body.dataset.v = v;
   document.querySelectorAll("nav a").forEach(a => a.dataset.a === (v === "agregar" ? "agregar" : "ver") ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (v === "agregar") mostrarAgregar();
+  if (v === "ajustes") sincro.prepararGoogle();
   if (vistaActual && vistaActual !== v) $("main").focus({preventScroll: true});
   vistaActual = v; window.scrollTo(0, 0);
 }
@@ -236,12 +239,13 @@ function subsDesde(txt, viejas) { const quedan = viejas.slice(); return lineas(t
 enviar("f-editar", () => { const v = $("e-txt").value.trim(), id = editando; if (!v || !id) return;
   const n = {area: $("e-area").value, prioridad: $("e-prio").value, fecha: esFecha($("e-fecha").value) ? $("e-fecha").value : "", subs: $("e-subs").value};
   cerrarDialogos();
+  if (!buscarEn(st.tareas, id)) { toast("Esa tarea se borró en otro dispositivo."); return; }
   cambiar(s => { const t = buscarEn(s.tareas, id); if (!t) return; Object.assign(t, {texto: v, area: n.area, prioridad: n.prioridad, fecha: n.fecha, subtareas: subsDesde(n.subs, t.subtareas)});
     Object.values(s.dias).forEach(d => d.prioridades.forEach(p => { if (p.tareaId === id) p.texto = v; })); }, "Tarea actualizada"); });
 $("e-borrar").addEventListener("click", () => { const id = editando, t = buscarEn(st.tareas, id); cerrarDialogos(); if (t) cambiar(s => quitar(s.tareas, id), "Borraste " + corto(t.texto)); });
 function abrirHabito(id) { const h = buscarEn(st.habitos, id); if (!h) return; editando = id; leerEditado = formHabito($("f-editar-h"), h, "Guardar"); $("d-habito").showModal(); }
 $("f-editar-h").addEventListener("click", e => { if (!e.target.closest("[data-borrar]")) return; const id = editando, h = buscarEn(st.habitos, id); cerrarDialogos(); if (h) cambiar(s => quitar(s.habitos, id), "Borraste " + corto(h.nombre)); });
-enviar("f-editar-h", () => { const d = leerEditado && leerEditado(), id = editando; if (!d || !id) return; cerrarDialogos(); cambiar(s => { const h = buscarEn(s.habitos, id); if (h) Object.assign(h, d); }, "Hábito actualizado"); });
+enviar("f-editar-h", () => { const d = leerEditado && leerEditado(), id = editando; if (!d || !id) return; cerrarDialogos(); if (!buscarEn(st.habitos, id)) { toast("Ese hábito se borró en otro dispositivo."); return; } cambiar(s => { const h = buscarEn(s.habitos, id); if (h) Object.assign(h, d); }, "Hábito actualizado"); });
 
 // ---------- Pomodoro ----------
 const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
@@ -296,9 +300,13 @@ $("po-aviso").addEventListener("change", async e => { const v = e.target.checked
 // ---------- Respaldo ----------
 function salida(tipo, ...h) { const o = $("o-resp"); o.className = "salida " + (tipo || ""); o.hidden = false; o.replaceChildren(...h); o.scrollIntoView({block: "nearest"}); }
 const resumen = c => plural(c.tareas, "tarea", "tareas") + ", " + plural(c.habitos, "hábito", "hábitos") + " y " + plural(c.notas, "nota", "notas");
+function descargar(datos, nombre) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 1)], {type: "application/json"}));
+  const a = el("a", {href: url, download: nombre + ".json"}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+$("b-copia").addEventListener("click", () => { const c = copiaAnterior(); if (c) descargar(c.datos, "centro-de-mando-copia-" + clave(new Date(c.ts))); });
 $("b-export").addEventListener("click", () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(st, null, 1)], {type: "application/json"}));
-  const a = el("a", {href: url, download: "centro-de-mando-" + clave() + ".json"}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+  descargar(st, "centro-de-mando-" + clave());
   salida("bien", "Respaldo descargado: " + resumen(contar(st)) + "."); });
 $("b-copiar").addEventListener("click", async () => { const txt = JSON.stringify(st, null, 1);
   try { await navigator.clipboard.writeText(txt); salida("bien", "Respaldo copiado. Pegalo en un archivo o en tus notas."); } catch (e) { $("t-json").value = txt; $("t-json").select(); salida("", "No pude copiar solo: el texto quedó seleccionado arriba, copialo a mano."); } });
@@ -307,19 +315,64 @@ function proponerImportar(txt) {
   const si = el("button", {clase: "btn pri", type: "button"}, "Importar"), no = el("button", {clase: "btn", type: "button"}, "Cancelar");
   si.onclick = () => { reemplazar(r.datos, "Respaldo importado"); $("t-json").value = ""; salida("bien", "Listo. Ahora tenés " + resumen(contar(st)) + "."); };
   no.onclick = () => { $("o-resp").hidden = true; };
-  salida("", el("p", null, "El respaldo trae " + resumen(contar(r.datos)) + "." + (hayDatos(st) ? " Reemplaza lo que hay ahora en este dispositivo: " + resumen(contar(st)) + "." : "")), el("div", {clase: "botones"}, si, no));
+  salida("", el("p", null, "El respaldo trae " + resumen(contar(r.datos)) + "." + (hayDatos(st) ? (cuenta() ? " Reemplaza lo que hay ahora, también en tu Drive y tus otros dispositivos: " : " Reemplaza lo que hay ahora en este dispositivo: ") + resumen(contar(st)) + "." : "")), el("div", {clase: "botones"}, si, no));
 }
 enviar("f-import", () => { const v = $("t-json").value.trim(); if (v) proponerImportar(v); });
 $("i-file").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; try { proponerImportar(await f.text()); } catch (err) { salida("mal", "No pude abrir ese archivo."); } e.target.value = ""; });
-$("b-borrar").addEventListener("click", () => { $("c-borrar").hidden = false; $("b-borrar-no").focus(); });
+$("b-borrar").addEventListener("click", () => { $("borrar-t").textContent = "¿Seguro? Se borra todo lo de este dispositivo" + (cuenta() ? ", y también lo de tu Drive y tus otros dispositivos" : "") + ". Mejor descargá un respaldo antes."; $("c-borrar").hidden = false; $("b-borrar-no").focus(); });
 $("b-borrar-no").addEventListener("click", () => { $("c-borrar").hidden = true; });
 $("b-borrar-si").addEventListener("click", () => { $("c-borrar").hidden = true; $("o-resp").hidden = true; borrarTodo("Borraste todo"); });
 
 // ---------- Ajustes, bienvenida e instalación ----------
-poner("l-conex", CONEXIONES.map(c => el("div", {clase: "conex"}, el("div", null, el("b", null, c.nombre), el("span", null, c.detalle)), !c.disponible && el("span", {clase: "tag"}, "Próximamente"))));
+const hace = ts => { const m = Math.round((Date.now() - ts) / 60000); return !ts ? "todavía no" : m < 1 ? "recién" : m < 60 ? "hace " + m + " min" : fechaLinda(clave(new Date(ts))).toLowerCase() + " " + new Date(ts).toTimeString().slice(0, 5); };
+let conexAntes = "";
+function pintarSincro() {
+  const s = sincro.estado(), si = s.e !== "no";
+  $("sync").dataset.e = !guardado ? "error" : si ? s.e : "ok";
+  $("sync-t").textContent = !guardado ? "No se guarda" : si ? sincro.TEXTO[s.e] : "Ajustes";
+  $("a-estado").textContent = !guardado ? "El navegador no deja guardar. Descargá un respaldo antes de cerrar." : s.e === "ok" ? "Guardado acá y en tu Drive." : si && s.pendiente ? "Guardado acá. Falta subir cambios a tu Drive." : "Todo guardado en este dispositivo.";
+  $("a-datos").textContent = si ? "Quedan guardados en este dispositivo y en la carpeta «Centro de mando» de tu Drive." : "Quedan guardados en este navegador. Si borrás los datos del sitio, se pierden: exportá un respaldo cada tanto.";
+  const c = copiaAnterior(); $("f-copia").hidden = !c; if (c) $("copia-t").textContent = "De antes de la última unión o importación (" + hace(c.ts) + ").";
+  const dueno = !si && cuenta(), detalle = {ok: "Sincronizado " + hace(s.ultima) + ".", pendiente: "Subiendo cambios…", sinred: "Sin conexión. Se sincroniza solo cuando vuelva.", error: sincro.FALLOS[s.fallo] || sincro.FALLOS.google,
+    reconectar: "Google pide renovar el acceso cada tanto." + (s.pendiente ? " Tus cambios están guardados acá y se suben al reconectar." : "")}[s.e];
+  const firma = JSON.stringify([s.e, s.mail, detalle, dueno && dueno.mail]); if (firma === conexAntes) return; conexAntes = firma; // no redibujar bajo el dedo
+  poner("l-conex", CONEXIONES.map(x => el("div", {clase: "conex"}, el("div", null, el("b", null, x.nombre), el("span", null, x.id === "drive" && si ? s.mail : x.detalle),
+      x.id === "drive" && si && el("span", null, detalle), x.id === "drive" && dueno && el("span", null, "Los datos de este dispositivo son de " + (dueno.mail || "otra cuenta") + "."),
+      x.id === "drive" && x.disponible && el("div", {clase: "botones"}, !si ? el("button", {clase: "btn pri", data: {con: "conectar"}}, "Conectar con Google")
+        : [s.e === "reconectar" ? el("button", {clase: "btn pri", data: {con: "reconectar"}}, "Reconectar") : el("button", {clase: "btn", data: {con: "ahora"}, disabled: s.e === "sinred"}, "Sincronizar"), el("button", {clase: "btn", data: {con: "salir"}}, "Desconectar")])),
+    !x.disponible && el("span", {clase: "tag"}, "Próximamente"))));
+}
+// Pregunta con botones. Devuelve el valor elegido, o null si se cierra.
+function preguntar(titulo, parrafos, botones) {
+  return new Promise(ok => { const d = $("d-confirma"); let r = null;
+    $("conf-t").textContent = titulo; poner("conf-c", parrafos.map(p => el("p", null, p)));
+    poner("conf-b", botones.map(([t, v, clase]) => { const b = el("button", {clase: "btn " + (clase || ""), type: "button"}, t); b.onclick = () => { r = v; ok(v); d.close(); }; return b; }));
+    d.addEventListener("close", () => ok(r), {once: true}); if (d.open) d.close(); d.showModal(); });
+}
+const confirmar = (motivo, mail, anterior) => motivo === "otra"
+  ? preguntar("Es otra cuenta", ["Los datos que ves son de " + (anterior || "otra cuenta") + " y vas a entrar con " + mail + ".", "No se mezclan: los de la cuenta anterior quedan guardados aparte en este dispositivo y vuelven si la conectás de nuevo."], [["Entrar con " + (mail || "esta cuenta"), true, "pri"], ["Cancelar", false]])
+  : preguntar("Unir con tu Drive", ["Este dispositivo ya tiene " + resumen(contar(st)) + ". Se van a sumar a lo que haya en el Drive de " + mail + ", sin reemplazar nada."], [["Unir", true, "pri"], ["Cancelar", false]]);
+const AVISOS = {bloqueada: "El navegador bloqueó la ventana de Google. Permitila y probá de nuevo.", permiso: "Falta el permiso de Drive. Probá de nuevo y dejá marcada la casilla.", red: "No pude conectarme con Google. Revisá tu conexión.", vencido: "Google no aceptó el acceso. Probá de nuevo.", espacio: "No queda espacio en este dispositivo para guardar otra cuenta."};
+async function conectarGoogle(elegir) {
+  $("o-conex").hidden = true;
+  try { if (await sincro.conectar({elegir, confirmar})) toast("Conectado con Google Drive."); }
+  catch (e) { if (e && e.tipo === "cerrada") return; $("o-conex").textContent = (e && AVISOS[e.tipo]) || "No se pudo conectar con Google. Probá de nuevo en un rato."; $("o-conex").hidden = false; if (location.hash !== "#ajustes") location.hash = "#ajustes"; }
+}
+async function desconectarGoogle() {
+  const s = sincro.estado();
+  const r = await preguntar("Desconectar Google Drive", ["En tu Drive queda la carpeta «Centro de mando» con tus datos. Tus otros dispositivos siguen conectados.", "En este dispositivo, elegí si querés dejarlos o borrarlos. Si la compu no es tuya, borralos.", s.pendiente && "Ojo: tenés cambios sin subir. Si los borrás de acá, se pierden."].filter(Boolean),
+    [["Dejar los datos acá", "dejar", "pri"], ["Borrarlos de acá", "borrar", "peligro"], ["Cancelar", null]]);
+  if (!r) return; await sincro.desconectar(r === "borrar"); toast(r === "borrar" ? "Desconectado. Tus datos ya no están en este dispositivo." : "Desconectado. Tus datos siguen acá.");
+}
+$("l-conex").addEventListener("click", e => { const b = e.target.closest("[data-con]"); if (!b) return;
+  ({conectar: () => conectarGoogle(true), reconectar: () => conectarGoogle(false), ahora: () => sincro.sincronizar(), salir: desconectarGoogle})[b.dataset.con](); });
+$("sync").addEventListener("click", e => { if (guardado && sincro.estado().e === "reconectar") { e.preventDefault(); conectarGoogle(false); } });
+sincro.alCambiarEstado(pintarSincro);
 const HOLA = "centro-de-mando:hola";
 function cerrarHola() { try { localStorage.setItem(HOLA, "1"); } catch (e) {} if ($("d-hola").open) $("d-hola").close(); }
 $("hola-si").addEventListener("click", cerrarHola);
+if (CONEXIONES[0].disponible) { $("hola-google").hidden = false; $("hola-si").classList.remove("pri"); $("hola-t").textContent = "Con Google, tus datos se guardan en tu propio Drive y los ves en todos tus dispositivos."; }
+$("hola-google").addEventListener("click", () => { cerrarHola(); conectarGoogle(true); });
 $("d-hola").addEventListener("close", cerrarHola);
 $("hola-resp").addEventListener("click", () => { cerrarHola(); agTab = "a-resp"; location.hash = "#agregar"; });
 
@@ -344,9 +397,10 @@ async function prepararSinInternet() {
 // ---------- Arranque ----------
 iniciar(); ir(); render(); pintarInstalar(); latido();
 setInterval(latido, 500);
+sincro.iniciarSincro();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { alVolver(); latido(); } });
 window.addEventListener("pageshow", e => { if (e.persisted) alVolver(); });
 if (ilegible) toast("No pude leer los datos guardados. Dejé una copia aparte; si tenés un respaldo, importalo.");
-else { let visto = false; try { visto = !!localStorage.getItem(HOLA); } catch (e) {} if (primeraVez && !visto) $("d-hola").showModal(); }
+else { let visto = false; try { visto = !!localStorage.getItem(HOLA); } catch (e) {} if (primeraVez && !visto) { $("d-hola").showModal(); sincro.prepararGoogle(); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 prepararSinInternet();

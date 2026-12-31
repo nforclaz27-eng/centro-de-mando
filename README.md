@@ -1,6 +1,6 @@
 # Centro de mando
 
-App web para organizar el día: prioridades, tareas, hábitos, Pomodoro y una bandeja para anotar rápido. Anda sin internet y sin cuenta.
+App web para organizar el día: prioridades, tareas, hábitos, Pomodoro y una bandeja para anotar rápido. Anda sin internet y sin cuenta. Si querés, conectás tu Google Drive y ves lo mismo en todos tus dispositivos.
 
 **Link:** https://nforclaz27-eng.github.io/centro-de-mando/
 
@@ -11,8 +11,15 @@ App web para organizar el día: prioridades, tareas, hábitos, Pomodoro y una ba
 
 ## Tus datos
 
-Se guardan en tu dispositivo. Para pasarlos a otro o tener una copia, usá **Agregar › Respaldo**.
-Conectar Google Drive para ver lo mismo en todos lados: próximamente.
+Se guardan en tu dispositivo. Para tener una copia, usá **Agregar › Respaldo**.
+
+## Conectar Google Drive
+
+1. Entrá en **Ajustes** y tocá **Conectar con Google**.
+2. Elegí tu cuenta y aceptá el permiso. Alcanza solo a los archivos que crea la app.
+3. Hacé lo mismo en tus otros dispositivos, con la misma cuenta.
+
+Google pide renovar el acceso cada tanto: cuando diga **Reconectar**, tocalo. Mientras tanto la app sigue andando y no se pierde nada.
 
 Más detalles en la página de privacidad (`privacidad.html`).
 

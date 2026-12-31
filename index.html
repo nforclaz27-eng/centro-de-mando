@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/style; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#111214">
 <meta name="description" content="Tareas, hábitos, Pomodoro y bandeja en un solo lugar.">
 <meta name="mobile-web-app-capable" content="yes">
@@ -94,7 +94,7 @@
 
 <section class="vista" id="v-ajustes" hidden>
   <div class="modcab" data-mod="neutro"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Ajustes</h2><p id="a-estado"></p></div>
-  <div><h2>Conexiones</h2><div class="caja" id="l-conex"></div></div>
+  <div><h2>Conexiones</h2><div class="caja" id="l-conex"></div><div class="salida mal" id="o-conex" role="status" hidden></div></div>
   <div class="seccion" id="a-instalar">
     <h2>Instalar la app</h2>
     <p class="ayuda" id="inst-t"></p>
@@ -103,7 +103,7 @@
   </div>
   <div class="seccion">
     <h2>Tus datos</h2>
-    <p class="ayuda">Quedan guardados en este navegador. Si borrás los datos del sitio, se pierden: exportá un respaldo cada tanto.</p>
+    <p class="ayuda" id="a-datos"></p>
     <div class="botones"><button class="btn" type="button" data-ir="a-resp">Ir a Respaldo</button></div>
     <p class="ayuda"><a href="privacidad.html">Privacidad</a></p>
   </div>
@@ -154,9 +154,10 @@
     <span class="subt aire">¿Lo tenés como texto? Pegalo acá</span>
     <form id="f-import"><textarea class="in mono" id="t-json" aria-label="Texto del respaldo" spellcheck="false"></textarea><button class="btn" type="submit">Importar texto</button></form>
     <div class="salida" id="o-resp" role="status" hidden></div>
+    <div id="f-copia" hidden><span class="subt aire">Copia anterior</span><p class="ayuda" id="copia-t"></p><button class="btn" type="button" id="b-copia">Descargar copia anterior</button></div>
     <span class="subt aire">Empezar de cero</span>
     <button class="btn peligro" type="button" id="b-borrar">Borrar todo</button>
-    <div class="salida mal" id="c-borrar" hidden><p>¿Seguro? Se borra todo lo guardado en este dispositivo. Mejor descargá un respaldo antes.</p><div class="botones"><button class="btn peligro" id="b-borrar-si" type="button">Sí, borrar</button><button class="btn" id="b-borrar-no" type="button">Cancelar</button></div></div>
+    <div class="salida mal" id="c-borrar" hidden><p id="borrar-t"></p><div class="botones"><button class="btn peligro" id="b-borrar-si" type="button">Sí, borrar</button><button class="btn" id="b-borrar-no" type="button">Cancelar</button></div></div>
   </div>
 </section>
 </main>
@@ -178,9 +179,11 @@
 <dialog id="d-hola" aria-labelledby="d-hola-t">
   <h2 id="d-hola-t">Tu día, en un solo lugar</h2>
   <p>Tareas, hábitos, Pomodoro y una bandeja para anotar lo que se te cruce. Funciona sin internet y sin cuenta: lo que cargás queda en este dispositivo.</p>
-  <div class="botones"><button class="btn pri" type="button" id="hola-si">Empezar sin cuenta</button><button class="btn" type="button" id="hola-resp">Tengo un respaldo</button></div>
-  <p class="ayuda">Conectar Google Drive: próximamente. <a href="privacidad.html">Privacidad</a></p>
+  <div class="botones"><button class="btn pri" type="button" id="hola-google" hidden>Conectar con Google</button><button class="btn pri" type="button" id="hola-si">Empezar sin cuenta</button><button class="btn" type="button" id="hola-resp">Tengo un respaldo</button></div>
+  <p class="ayuda"><span id="hola-t">Conectar Google Drive: próximamente.</span> <a href="privacidad.html">Privacidad</a></p>
 </dialog>
+
+<dialog id="d-confirma" aria-labelledby="conf-t"><h2 id="conf-t"></h2><div id="conf-c"></div><div class="botones" id="conf-b"></div></dialog>
 
 <div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-b" type="button">Deshacer</button></div>
 </body>

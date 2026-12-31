@@ -178,3 +178,8 @@ dialog h2{font-size:1.15rem}
 @media (prefers-reduced-motion:reduce){.barra b{transition:none}}
 form.arriba{margin-top:8px}
 .seccion .botones+.ayuda{margin-top:12px}
+.sync[data-e=pendiente] i,.sync[data-e=error] i{background:#c9a646}.sync[data-e=sinred] i{background:var(--suave)}.sync[data-e=reconectar] i{background:#d06a5e}
+.sync[data-e=reconectar]{color:var(--ink);font-weight:600}
+.conex div span{display:block;overflow-wrap:anywhere}
+.conex .botones{margin-top:10px}
+#d-confirma p{margin:0 0 14px}
