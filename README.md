@@ -11,7 +11,7 @@ App web para organizar el día: prioridades, tareas, hábitos, Pomodoro y una ba
 
 ## Tus datos
 
-Se guardan en tu dispositivo. Para tener una copia, usá **Agregar › Respaldo**.
+Se guardan en tu dispositivo. Para tener una copia, tocá el botón de agregar (**+**) y elegí **Respaldo**.
 
 ## Conectar Google Drive
 

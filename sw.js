@@ -1,6 +1,6 @@
 // Guarda la app en el dispositivo para que abra sin internet.
 // Al publicar cambios hay que subir VERSION: así cada dispositivo baja la versión nueva completa.
-const VERSION = "2";
+const VERSION = "3";
 const PRE = "centro-de-mando-", CACHE = PRE + VERSION;
 const ARCHIVOS = ["./", "index.html", "privacidad.html", "manifest.webmanifest", "css/estilos.css",
   "js/app.js", "js/util.js", "js/datos.js", "js/estado.js", "js/calculos.js", "js/pomodoro.js", "js/unir.js", "js/config.js",

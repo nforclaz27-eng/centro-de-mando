@@ -1,8 +1,8 @@
 // Pantallas y acciones.
-import {$, el, uid, clave, esFecha, plural, lineas, DIAS, INI, SEM, MESES} from "./util.js";
+import {$, el, uid, clave, desde, esFecha, plural, lineas, DIAS, INI, SEM, MESES} from "./util.js";
 import {leerRespaldo, contar, hayDatos, nuevaTarea, limitar} from "./datos.js";
 import {st, guardado, primeraVez, ilegible, iniciar, cambiar, deshacer, reemplazar, borrarTodo, alCambiar, alVolver, copiaAnterior, cuenta} from "./estado.js";
-import {racha, tipoDe, describir, habitosDel, fechaLinda, ordenTareas} from "./calculos.js";
+import {racha, tipoDe, describir, habitosDel, fechaLinda, lunes, ordenTareas} from "./calculos.js";
 import * as pomo from "./pomodoro.js";
 import {CONEXIONES} from "./conexiones/index.js";
 import * as sincro from "./conexiones/sincro.js";
@@ -46,23 +46,57 @@ function render() {
   renderInicio(hoy, k); renderTareas(k); renderHabitos(hoy); renderBandeja(); renderAgregar(k); pintarPomo();
   if (foco) { const n = [...document.querySelectorAll("[data-act],[data-area]")].find(x => claveFoco(x) === foco && x.offsetParent); if (n) n.focus({preventScroll: true}); }
 }
+const svg = (tag, props, ...h) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); Object.entries(props).forEach(([a, b]) => n.setAttribute(a, b)); n.append(...h); return n; };
+const icono = n => svg("svg", {class: "i", "aria-hidden": "true"}, svg("use", {href: "#i-" + n}));
 function renderInicio(hoy, k) {
-  const pr = prioridadesDe(st, k);
-  $("p-cuenta").textContent = pr.length ? pr.filter(p => p.hecha).length + " de " + pr.length : "";
-  poner("l-prio", pr.length ? pr.map(p => el("div", {clase: "fila" + (p.hecha ? " hecha" : "")},
-      casilla(p.hecha, {act: "p-check", id: p.id}, "Marcar cumplida: " + p.texto),
-      el("span", {clase: "txt"}, el("span", {clase: "t"}, p.texto)),
-      el("button", {clase: "ico", data: {act: "p-del", id: p.id}, "aria-label": "Quitar " + p.texto}, "✕")))
-    : vacio("Elegí hasta 3 cosas que, si las hacés, el día ya valió la pena. ", irA("a-prio", "Agregar prioridades")));
-  const pend = st.tareas.filter(t => !t.hecha), atr = pend.filter(t => t.fecha && t.fecha < k).length, ph = pend.filter(t => t.fecha === k).length;
-  $("k-tareas").textContent = plural(pend.length, "pendiente", "pendientes");
-  $("s-tareas").textContent = [ph && ph + " para hoy", atr && plural(atr, "atrasada", "atrasadas")].filter(Boolean).join(" · ") || "Nada urgente";
+  const pr = prioridadesDe(st, k), ph = pr.filter(p => p.hecha).length;
+  $("p-cuenta").textContent = pr.length ? ph + " de " + pr.length : "";
+  renderSlots(pr, k);
+
+  const pend = st.tareas.filter(t => !t.hecha).sort(ordenTareas), urgentes = pend.filter(t => t.fecha && t.fecha <= k), urg = urgentes.length;
+  $("k-tareas").textContent = pend.length;
+  $("s-tareas").textContent = !pend.length ? "Nada pendiente" : urg ? urg + " para hoy" : pend.length === 1 ? "pendiente" : "pendientes";
+  $("s-tareas").title = urg ? "Para hoy o atrasadas" : "";
+  const vistaT = urgentes.concat(pend.filter(t => !urgentes.includes(t)));
+  poner("pv-tareas", vistaT.length ? vistaT.slice(0, 3).map(t => el("label", null, casilla(false, {act: "t-check", id: t.id}, "Marcar hecha: " + t.texto), el("span", null, t.texto), t.fecha && el("em", null, t.fecha < k ? "Atrasada" : fechaLinda(t.fecha))))
+    : el("p", null, el("span", null, "Todo al día.")));
+  poner("pv-tarea1", vistaT.length && el("p", null, el("span", null, vistaT[0].texto)));
+
   const hh = habitosDel(st.habitos, hoy), hd = hh.filter(h => h.hechos.includes(k)).length;
-  $("k-habitos").textContent = st.habitos.length ? hd + " de " + hh.length + " hoy" : "Sin hábitos";
-  $("s-habitos").textContent = !st.habitos.length ? "Creá el primero" : !hh.length ? "Hoy no te toca ninguno" : hd === hh.length ? "¡Día completo!" : hh.length - hd === 1 ? "Te falta 1" : "Te faltan " + (hh.length - hd);
-  const n = st.bandeja.length;
-  $("k-bandeja").textContent = n ? plural(n, "nota", "notas") : "Vacía";
-  $("s-bandeja").textContent = n ? "Para ordenar" : "Nada pendiente";
+  $("k-habitos").textContent = st.habitos.length ? hd + "/" + hh.length : "0";
+  $("s-habitos").textContent = !st.habitos.length ? "Creá el primero" : !hh.length ? "Hoy no te toca" : hd === hh.length ? "¡Día completo!" : hh.length - hd === 1 ? "Te falta 1" : "Te faltan " + (hh.length - hd);
+  poner("pv-habitos", hh.filter(h => !h.hechos.includes(k)).slice(0, 2).map(h => el("label", null, casilla(false, {act: "h-tog", id: h.id, k}, "Marcar " + h.nombre + " como hecho hoy"), el("span", null, h.nombre))));
+  const l = lunes(hoy), txtDia = [];
+  poner("pv-semana", SEM.map((x, i) => { const f = new Date(l); f.setDate(f.getDate() + i); const kd = clave(f);
+    const n = st.habitos.some(h => h.hechos.includes(kd)), faltan = st.habitos.some(h => h.tipo === "fijo" && h.dias.includes(x) && (h.desde || "0") <= kd && !h.hechos.includes(kd));
+    if (kd <= k) txtDia.push(DIAS[x] + ": " + (n ? (faltan ? "a medias" : "completo") : "sin marcar"));
+    return el("span", {clase: (n ? (faltan ? "medio" : "full") : "") + (kd === k ? " hoy" : "")}, el("i"), INI[x]); }));
+  $("pv-semana").setAttribute("aria-label", "Semana de hábitos. " + txtDia.join(", "));
+
+  const nb = st.bandeja.length;
+  $("k-bandeja").textContent = nb;
+  $("s-bandeja").textContent = !nb ? "Todo ordenado" : nb === 1 ? "nota por ordenar" : "notas por ordenar";
+  poner("pv-bandeja", st.bandeja.slice(-3).reverse().map(b => el("p", null, el("span", null, b.texto))));
+
+  // Avance del día: prioridades, hábitos y tareas de hoy, sin contar dos veces una tarea que ya es prioridad.
+  const enPr = new Set(pr.map(p => p.tareaId).filter(Boolean)), hoy0 = desde(k).getTime();
+  const tHoy = st.tareas.filter(t => !enPr.has(t.id) && (t.hecha ? t.hechaEn >= hoy0 : t.fecha && t.fecha <= k));
+  const tot = pr.length + hh.length + tHoy.length, listas = ph + hd + tHoy.filter(t => t.hecha).length;
+  $("prog").hidden = !tot; $("prog-n").textContent = listas + "/" + tot; $("prog").title = "Prioridades, hábitos y tareas de hoy";
+  $("prog-v").style.strokeDashoffset = 100.5 * (1 - (tot ? listas / tot : 0)); $("prog-v").style.opacity = listas ? 1 : 0;
+}
+// Tres lugares para escribir, editar o tildar sin salir de Inicio.
+let slotsAntes = "";
+function renderSlots(pr, k) {
+  const a = document.activeElement, enfoco = a && a.matches("[data-slot]") ? a : null;
+  if (enfoco && enfoco.value !== enfoco.dataset.era) return; // no cortar lo que se está escribiendo
+  const firma = JSON.stringify([k, pr.map(p => [p.id, p.texto, p.hecha])]); if (firma === slotsAntes) return; slotsAntes = firma;
+  poner("l-prio", Array.from({length: Math.max(3, pr.length)}, (_, i) => { const p = pr[i];
+    const campo = el("input", {type: "text", id: "slot-" + i, value: p ? p.texto : "", title: p && p.texto, placeholder: ["Lo más importante", "Segunda meta", "Tercera meta"][i], maxlength: 200, enterkeyhint: "done", autocomplete: "off",
+      data: {slot: i, id: p ? p.id : "", era: p ? p.texto : "", k}, "aria-label": "Prioridad " + (i + 1) + (p ? "" : ", vacía")});
+    return p ? el("div", {clase: "slot" + (p.hecha ? " hecha" : "")}, casilla(p.hecha, {act: "p-check", id: p.id}, "Marcar cumplida: " + p.texto), campo, el("button", {clase: "ico", data: {act: "p-del", id: p.id}, "aria-label": "Quitar " + p.texto}, icono("x")))
+      : el("div", {clase: "slot vacia"}, el("span", {clase: "mas"}, icono("mas")), campo); }));
+  if (enfoco && $(enfoco.id)) $(enfoco.id).focus({preventScroll: true});
 }
 function filaTarea(t) {
   const atrasada = !t.hecha && t.fecha && t.fecha < clave(), subs = t.subtareas, ab = abiertas.has(t.id), a = area(t.area);
@@ -138,7 +172,7 @@ function ir() {
   const h = location.hash.slice(1), v = VISTAS.includes(h) ? h : "inicio";
   VISTAS.forEach(x => { $("v-" + x).hidden = x !== v; });
   document.body.dataset.v = v;
-  document.querySelectorAll("nav a").forEach(a => a.dataset.a === (v === "agregar" ? "agregar" : "ver") ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  document.querySelectorAll("nav a").forEach(a => a.dataset.a === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (v === "agregar") mostrarAgregar();
   if (v === "ajustes") sincro.prepararGoogle();
   if (vistaActual && vistaActual !== v) $("main").focus({preventScroll: true});
@@ -182,6 +216,21 @@ $("main").addEventListener("click", e => {
     case "area-del": cambiar(s => { quitar(s.areas, id); s.tareas.forEach(t => { if (t.area === id) t.area = ""; }); }, "Área borrada. Sus tareas quedan sin área"); break;
   }
 });
+$("l-prio").addEventListener("keydown", e => { if (!e.target.matches("[data-slot]")) return;
+  if (e.key === "Enter") { e.preventDefault(); e.target.blur(); }
+  else if (e.key === "Escape") { e.target.value = e.target.dataset.era; e.target.blur(); } });
+$("l-prio").addEventListener("change", e => { const t = e.target; if (!t.matches("[data-slot]")) return;
+  const {id, era, k} = t.dataset, v = t.value.trim();
+  setTimeout(() => { // espera a que el foco pase al próximo lugar
+    if (v === era) { t.value = era; return; }
+    slotsAntes = "";
+    if (id && !buscarEn(prioridadesDe(st, k), id)) { render(); toast("Esa prioridad se quitó en otro dispositivo."); }
+    else if (id && !v) cambiar(s => quitar(prioridadesDe(s, k), id), "Quitaste una prioridad");
+    else if (id) cambiar(s => { const p = buscarEn(prioridadesDe(s, k), id); if (!p) return; p.texto = v; const x = p.tareaId && buscarEn(s.tareas, p.tareaId); if (!x) return;
+      x.texto = v; Object.values(s.dias).forEach(d => d.prioridades.forEach(q => { if (q.tareaId === x.id) q.texto = v; })); }, "Prioridad actualizada");
+    else sumarPrioridad(v, "");
+  }, 0); });
+$("k-play").addEventListener("click", () => $("po-play").click());
 $("i-buscar").addEventListener("input", () => renderTareas(clave()));
 $("i-t-area").addEventListener("change", e => { areaElegida = e.target.value; });
 $("l-areas").addEventListener("change", e => { const {act, id} = e.target.dataset; if (act !== "area-n") return; const v = e.target.value.trim(); if (!v) { render(); return; } cambiar(s => { const a = buscarEn(s.areas, id); if (a) a.nombre = v; }, "Área renombrada"); });
@@ -190,6 +239,7 @@ $("l-areas").addEventListener("change", e => { const {act, id} = e.target.datase
 const enviar = (id, fn) => $(id).addEventListener("submit", e => { e.preventDefault(); fn(); });
 const anotar = (campo, aviso) => { const v = $(campo).value.trim(); if (!v) return; $(campo).value = ""; cambiar(s => s.bandeja.push({id: uid(), texto: v, creado: Date.now()}), aviso); $(campo).focus(); };
 enviar("f-bandeja", () => anotar("i-bandeja", "Anotado en la bandeja"));
+enviar("f-rapida", () => anotar("i-rapida", "Anotado en la bandeja"));
 enviar("f-distrae", () => anotar("i-distrae", "Anotado en tu bandeja. ¡Seguí!"));
 enviar("f-tarea", () => { const v = $("i-t-txt").value.trim(); if (!v) return;
   const o = {prioridad: $("i-t-prio").value, fecha: $("i-t-fecha").value, area: $("i-t-area").value, subtareas: lineas($("i-t-subs").value)};
@@ -197,6 +247,17 @@ enviar("f-tarea", () => { const v = $("i-t-txt").value.trim(); if (!v) return;
   ["i-t-txt", "i-t-fecha", "i-t-subs"].forEach(x => { $(x).value = ""; }); $("i-t-prio").value = "media"; $("i-t-txt").focus(); });
 const sumarPrioridad = (texto, tareaId) => cambiar(s => { const pr = diaDe(s, clave()).prioridades; if (pr.length < 3) pr.push({id: uid(), texto, hecha: false, tareaId}); }, "Prioridad agregada");
 enviar("f-prio", () => { const v = $("i-prio").value.trim(); if (!v) return; $("i-prio").value = ""; sumarPrioridad(v, ""); });
+// Captura rápida: el + de la barra y el botón Agregar.
+let qDest = "bandeja";
+document.querySelectorAll("[data-captura]").forEach(b => b.addEventListener("click", () => { $("q-err").textContent = ""; $("velo-q").showModal(); $("i-captura").focus(); }));
+document.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => { qDest = b.dataset.q; $("q-err").textContent = ""; presionar("[data-q]", x => x === b); $("i-captura").focus(); }));
+document.querySelectorAll(".q-ac a").forEach(a => a.addEventListener("click", cerrarDialogos));
+enviar("f-captura", () => { const v = $("i-captura").value.trim(); if (!v) return;
+  if (qDest === "prio" && prioridadesDe(st, clave()).length >= 3) { $("q-err").textContent = "Ya tenés 3 prioridades para hoy."; return; }
+  $("i-captura").value = ""; cerrarDialogos();
+  if (qDest === "tarea") cambiar(s => nuevaTarea(s, v), "Tarea agregada");
+  else if (qDest === "prio") sumarPrioridad(v, "");
+  else cambiar(s => s.bandeja.push({id: uid(), texto: v, creado: Date.now()}), "Anotado en la bandeja"); });
 enviar("f-prio-tarea", () => { const t = buscarEn(st.tareas, $("s-prio-tarea").value); if (t) sumarPrioridad(t.texto, t.id); });
 enviar("f-area", () => { const v = $("i-area").value.trim(); if (!v) return; $("i-area").value = ""; cambiar(s => s.areas.push({id: uid(), nombre: v}), "Área agregada"); });
 
@@ -230,8 +291,8 @@ let leerNuevo = formHabito($("f-habito"), null, "Crear hábito"), leerEditado = 
 enviar("f-habito", () => { const d = leerNuevo(); if (!d) return; cambiar(s => s.habitos.push(Object.assign({id: uid(), hechos: [], marcas: {}, desde: clave(), creado: Date.now()}, d)), "Hábito creado"); leerNuevo = formHabito($("f-habito"), null, "Crear hábito"); });
 
 // ---------- Edición ----------
-function cerrarDialogos() { ["d-tarea", "d-habito"].forEach(x => { if ($(x).open) $(x).close(); }); editando = null; }
-["d-tarea", "d-habito"].forEach(x => $(x).addEventListener("click", e => { if (e.target === $(x) || e.target.closest("[data-cerrar]")) cerrarDialogos(); }));
+function cerrarDialogos() { ["d-tarea", "d-habito", "velo-q"].forEach(x => { if ($(x).open) $(x).close(); }); editando = null; }
+["d-tarea", "d-habito", "velo-q"].forEach(x => $(x).addEventListener("click", e => { if (e.target === $(x) || e.target.closest("[data-cerrar]")) cerrarDialogos(); }));
 function abrirTarea(id) { const t = buscarEn(st.tareas, id); if (!t) return; editando = id;
   $("e-txt").value = t.texto; $("e-area").replaceChildren(...opcionesArea(t.area)); $("e-area").value = area(t.area) ? t.area : ""; $("e-prio").value = t.prioridad; $("e-fecha").value = t.fecha;
   $("e-subs").value = t.subtareas.map(s => s.texto).join("\n"); $("d-tarea").showModal(); }
@@ -266,8 +327,11 @@ function pintarPomo() {
   presionar("[data-modo]", b => b.dataset.modo === t.modo); presionar("[data-dur]", b => Number(b.dataset.dur) === P.ajustes.trabajo);
   $("po-ciclo").textContent = foco ? "Pomodoro " + (t.ciclo + 1) + " de " + P.ajustes.ciclo + " antes del descanso largo" : pomo.MODOS[t.modo];
   $("po-res").textContent = plural(n, "bloque", "bloques") + " hoy · " + Math.round(P.minutos[k] || 0) + " min de foco";
-  $("k-pomodoro").textContent = emp ? fmt(r) : plural(n, "bloque", "bloques");
-  $("s-pomodoro").textContent = t.corriendo ? pomo.MODOS[t.modo] + " en curso" : emp ? "En pausa" : n ? Math.round(P.minutos[k] || 0) + " min de foco hoy" : "Hoy todavía ninguno";
+  $("k-pomodoro").textContent = fmt(r);
+  $("s-pomodoro").textContent = t.corriendo ? pomo.MODOS[t.modo] + " en curso" : emp ? "En pausa" : plural(n, "bloque", "bloques") + " hoy";
+  $("k-barra").style.width = (1 - r / t.total) * 100 + "%";
+  $("k-play-t").textContent = $("po-play").textContent; $("k-play").setAttribute("aria-label", $("po-play").textContent + " Pomodoro");
+  $("k-ic").setAttribute("href", t.corriendo ? "#i-pausa" : "#i-play");
   document.title = t.corriendo ? fmt(r) + " · " + pomo.MODOS[t.modo] : "Centro de mando";
   ["trabajo", "corto", "largo", "ciclo"].forEach(x => { $("aj-" + x).textContent = P.ajustes[x]; });
   $("po-sonido").checked = P.ajustes.sonido; $("po-aviso").checked = avisoActivo(); $("po-aviso-f").hidden = !("Notification" in window);
@@ -328,8 +392,9 @@ const hace = ts => { const m = Math.round((Date.now() - ts) / 60000); return !ts
 let conexAntes = "";
 function pintarSincro() {
   const s = sincro.estado(), si = s.e !== "no";
-  $("sync").dataset.e = !guardado ? "error" : si ? s.e : "ok";
+  $("sync").dataset.e = !guardado ? "error" : s.e;
   $("sync-t").textContent = !guardado ? "No se guarda" : si ? sincro.TEXTO[s.e] : "Ajustes";
+  $("sync").setAttribute("aria-label", si || !guardado ? $("sync-t").textContent + ". Ver Ajustes" : "Ajustes");
   $("a-estado").textContent = !guardado ? "El navegador no deja guardar. Descargá un respaldo antes de cerrar." : s.e === "ok" ? "Guardado acá y en tu Drive." : si && s.pendiente ? "Guardado acá. Falta subir cambios a tu Drive." : "Todo guardado en este dispositivo.";
   $("a-datos").textContent = si ? "Quedan guardados en este dispositivo y en la carpeta «Centro de mando» de tu Drive." : "Quedan guardados en este navegador. Si borrás los datos del sitio, se pierden: exportá un respaldo cada tanto.";
   const c = copiaAnterior(); $("f-copia").hidden = !c; if (c) $("copia-t").textContent = "De antes de la última unión o importación (" + hace(c.ts) + ").";

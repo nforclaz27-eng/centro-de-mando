@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/style; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#111214">
+<meta name="theme-color" content="#0E1013">
 <meta name="description" content="Tareas, hábitos, Pomodoro y bandeja en un solo lugar.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Centro">
@@ -19,21 +19,41 @@
 </head>
 <body data-v="inicio">
 
+<svg class="iconos" aria-hidden="true"><symbol id="i-sol" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8Z"/></symbol><symbol id="i-tareas" viewBox="0 0 24 24"><path d="m3 7 2 2 3.5-4M3 17l2 2 3.5-4M13 7h8M13 17h8"/></symbol><symbol id="i-habitos" viewBox="0 0 24 24"><path d="M12 22c4.2 0 7-2.8 7-6.6 0-4.7-4-6.4-4.6-11.4-2.6 1.2-4 3.6-4 6-1.2-.5-1.9-1.6-2-3C6.300 9 5 11.800 5 15.400 5 19.200 7.800 22 12 22Z"/></symbol><symbol id="i-pomodoro" viewBox="0 0 24 24"><circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 1.500M10 2.500h4"/></symbol><symbol id="i-bandeja" viewBox="0 0 24 24"><path d="M3 13h5l1.500 3h5L16 13h5M5.500 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Z"/></symbol><symbol id="i-inicio" viewBox="0 0 24 24"><path d="m3 11 9-7.500 9 7.500M5.500 9v11h13V9M10 20v-6h4v6"/></symbol><symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-enviar" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500Z"/></symbol><symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol></svg>
 <header class="cab"><div class="wrap">
-  <div class="cab-top"><small>Centro de mando</small><a class="sync" id="sync" href="#ajustes" data-e="ok"><i></i><span id="sync-t">Ajustes</span></a></div>
-  <h1 id="fecha">Hoy</h1>
+  <div class="cab-tit"><small><a href="#inicio">Centro de mando</a></small><h1 id="fecha">Hoy</h1></div>
+  <div class="cab-der">
+    <span class="prog" id="prog" hidden><svg viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="16"/><circle class="v" id="prog-v" cx="19" cy="19" r="16" stroke-dasharray="100.5" stroke-dashoffset="100.5"/></svg><span><b id="prog-n"></b> hoy</span></span>
+    <a class="sync" id="sync" href="#ajustes" data-e="no"><i></i><span id="sync-t">Ajustes</span></a>
+    <button class="b-mas" type="button" data-captura><svg class="i" aria-hidden="true"><use href="#i-mas"/></svg>Agregar</button>
+  </div>
 </div></header>
 
 <main class="wrap" id="main" tabindex="-1">
 <noscript><p class="salida mal">Para usar la app hace falta activar JavaScript.</p></noscript>
 
 <section class="vista" id="v-inicio">
-  <div class="franja"><h2>Prioridades de hoy <small id="p-cuenta"></small></h2><div id="l-prio"></div></div>
+  <div class="franja" data-mod="prioridades">
+    <h2><span><svg class="i" aria-hidden="true"><use href="#i-sol"/></svg>Prioridades de hoy <small id="p-cuenta"></small></span><a href="#agregar" data-ir="a-prio">Traer una tarea</a></h2>
+    <div id="l-prio"></div>
+  </div>
   <div class="tablero">
-    <a class="bloque" data-mod="tareas" href="#tareas"><span class="nom">Tareas</span><span><span class="dato" id="k-tareas"></span><span class="sub" id="s-tareas"></span></span></a>
-    <a class="bloque" data-mod="habitos" href="#habitos"><span class="nom">Hábitos</span><span><span class="dato" id="k-habitos"></span><span class="sub" id="s-habitos"></span></span></a>
-    <a class="bloque" data-mod="pomodoro" href="#pomodoro"><span class="nom">Pomodoro</span><span><span class="dato" id="k-pomodoro"></span><span class="sub" id="s-pomodoro"></span></span></a>
-    <a class="bloque" data-mod="neutro" href="#bandeja"><span class="nom">Bandeja</span><span><span class="dato" id="k-bandeja"></span><span class="sub" id="s-bandeja"></span></span></a>
+    <div class="bloque" data-mod="tareas"><a class="nom" href="#tareas"><svg class="i" aria-hidden="true"><use href="#i-tareas"/></svg>Tareas</a>
+      <div class="cuerpo lado"><div><span class="dato" id="k-tareas"></span><span class="sub" id="s-tareas"></span></div><div class="prev solo-pc" id="pv-tareas"></div></div>
+      <div class="pie prev solo-cel" id="pv-tarea1"></div>
+    </div>
+    <div class="bloque" data-mod="habitos"><a class="nom" href="#habitos"><svg class="i" aria-hidden="true"><use href="#i-habitos"/></svg>Hábitos</a>
+      <div class="cuerpo lado"><div><span class="dato" id="k-habitos"></span><span class="sub" id="s-habitos"></span></div><div class="prev solo-pc" id="pv-habitos"></div></div>
+      <div class="pie"><div class="bolas" id="pv-semana" role="img"></div></div>
+    </div>
+    <div class="bloque" data-mod="pomodoro"><a class="nom" href="#pomodoro"><svg class="i" aria-hidden="true"><use href="#i-pomodoro"/></svg>Pomodoro</a>
+      <div class="cuerpo"><span class="dato" id="k-pomodoro"></span><span class="sub" id="s-pomodoro"></span><div class="pbar"><b id="k-barra"></b></div></div>
+      <div class="pie"><button class="b-play" id="k-play" type="button"><svg class="i" aria-hidden="true"><use id="k-ic" href="#i-play"/></svg><span id="k-play-t">Empezar</span></button></div>
+    </div>
+    <div class="bloque" data-mod="bandeja"><a class="nom" href="#bandeja"><svg class="i" aria-hidden="true"><use href="#i-bandeja"/></svg>Bandeja</a>
+      <div class="cuerpo lado"><div><span class="dato" id="k-bandeja"></span><span class="sub" id="s-bandeja"></span></div><div class="prev solo-pc" id="pv-bandeja"></div></div>
+      <div class="pie"><form class="cap" id="f-rapida" autocomplete="off"><input id="i-rapida" placeholder="Anotar…" maxlength="300" enterkeyhint="send" aria-label="Anotar en la bandeja"><button type="submit" aria-label="Guardar nota"><svg class="i" aria-hidden="true"><use href="#i-enviar"/></svg></button></form></div>
+    </div>
   </div>
 </section>
 
@@ -88,7 +108,7 @@
 </section>
 
 <section class="vista" id="v-bandeja" hidden>
-  <div class="modcab" data-mod="neutro"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Bandeja</h2><p>Decidí qué hacer con cada cosa que anotaste.</p></div>
+  <div class="modcab" data-mod="bandeja"><a class="volver" href="#inicio" aria-label="Volver al inicio">‹</a><h2>Bandeja</h2><p>Decidí qué hacer con cada cosa que anotaste.</p></div>
   <div class="caja" id="l-bandeja"></div>
 </section>
 
@@ -126,7 +146,7 @@
     </form>
   </div>
   <div class="seccion" id="a-habito" hidden>
-    <h2>Hábito</h2><p class="ayuda">Algo que querés repetir. Lo marcás en Ver › Hábitos.</p>
+    <h2>Hábito</h2><p class="ayuda">Algo que querés repetir. Lo marcás en Hábitos.</p>
     <form id="f-habito" autocomplete="off"></form>
     <span class="subt aire">Tus hábitos</span><div class="caja honda" id="l-hab-ed"></div>
   </div>
@@ -162,7 +182,26 @@
 </section>
 </main>
 
-<nav aria-label="Principal"><div class="wrap"><a href="#inicio" data-a="ver">Ver</a><a href="#agregar" data-a="agregar">Agregar</a></div></nav>
+<nav aria-label="Apartados"><div class="wrap">
+  <a href="#inicio" data-a="inicio"><svg class="i" aria-hidden="true"><use href="#i-inicio"/></svg>Inicio</a>
+  <a href="#habitos" data-a="habitos"><svg class="i" aria-hidden="true"><use href="#i-habitos"/></svg>Hábitos</a>
+  <button class="n-mas" type="button" data-captura aria-label="Captura rápida"><svg class="i" aria-hidden="true"><use href="#i-mas"/></svg></button>
+  <a href="#pomodoro" data-a="pomodoro"><svg class="i" aria-hidden="true"><use href="#i-pomodoro"/></svg>Pomodoro</a>
+  <a href="#bandeja" data-a="bandeja"><svg class="i" aria-hidden="true"><use href="#i-bandeja"/></svg>Bandeja</a>
+</div></nav>
+
+<dialog id="velo-q" aria-labelledby="h-q">
+  <h2 id="h-q">Captura rápida</h2>
+  <form id="f-captura" autocomplete="off">
+    <input class="in entero" id="i-captura" placeholder="Lo que se te cruce…" maxlength="200" enterkeyhint="send" aria-label="Qué querés anotar">
+    <div class="seg" role="group" aria-label="Dónde va"><button type="button" data-q="bandeja" aria-pressed="true">Bandeja</button><button type="button" data-q="tarea" aria-pressed="false">Tarea</button><button type="button" data-q="prio" aria-pressed="false">Prioridad</button></div>
+    <p class="err" id="q-err" role="alert"></p>
+    <button class="btn pri" type="submit">Guardar</button>
+    <button class="btn" type="button" data-cerrar>Cerrar</button>
+  </form>
+  <span class="subt">Agregar con más detalle</span>
+  <div class="q-ac"><a href="#agregar" data-ir="a-tarea">Tarea completa</a><a href="#agregar" data-ir="a-habito">Hábito</a><a href="#agregar" data-ir="a-areas">Áreas</a><a href="#agregar" data-ir="a-resp">Respaldo</a><a href="#ajustes">Ajustes</a></div>
+</dialog>
 
 <dialog id="d-tarea" aria-labelledby="d-tarea-t">
   <h2 id="d-tarea-t">Editar tarea</h2>
