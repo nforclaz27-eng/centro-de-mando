@@ -1,6 +1,7 @@
 // Pantallas y acciones.
 import {$, el, uid, clave, desde, esFecha, plural, lineas, DIAS, INI, SEM, MESES} from "./util.js";
 import {leerRespaldo, contar, hayDatos, nuevaTarea, limitar} from "./datos.js";
+import {escribiendo, soltarCampo, guardarBorrador, tomarBorrador, ponerCampos, ponerEdicion, volverAlLugar} from "./borradores.js";
 import {st, guardado, primeraVez, ilegible, iniciar, cambiar, deshacer, reemplazar, borrarTodo, alCambiar, alVolver, copiaAnterior, cuenta} from "./estado.js";
 import {racha, tipoDe, describir, habitosDel, fechaLinda, lunes, ordenTareas} from "./calculos.js";
 import * as pomo from "./pomodoro.js";
@@ -27,11 +28,10 @@ function toast(t, boton, accion) {
 function cerrarToast() { $("toast").hidden = true; accionToast = null; }
 $("toast-b").addEventListener("click", () => { const f = accionToast; cerrarToast(); if (f) f(); });
 // El Deshacer visible siempre corresponde al último cambio: cualquier otro cambio lo cierra.
-alCambiar(({aviso, externo, remoto, ajeno}) => {
+alCambiar(({aviso, remoto, ajeno}) => {
   if (ajeno) { pintarSincro(); return; } // otra ventana cambió algo de la conexión
   if (aviso) toast(aviso, "Deshacer", deshacer);
   else if (accionToast === deshacer && !remoto) cerrarToast();
-  if (externo) cerrarDialogos();
   render();
 });
 
@@ -223,7 +223,7 @@ $("l-prio").addEventListener("change", e => { const t = e.target; if (!t.matches
   const {id, era, k} = t.dataset, v = t.value.trim();
   setTimeout(() => { // espera a que el foco pase al próximo lugar
     if (v === era) { t.value = era; return; }
-    slotsAntes = "";
+    t.value = t.dataset.era = v; slotsAntes = ""; // si el foco sigue ahí, no se guarda dos veces
     if (id && !buscarEn(prioridadesDe(st, k), id)) { render(); toast("Esa prioridad se quitó en otro dispositivo."); }
     else if (id && !v) cambiar(s => quitar(prioridadesDe(s, k), id), "Quitaste una prioridad");
     else if (id) cambiar(s => { const p = buscarEn(prioridadesDe(s, k), id); if (!p) return; p.texto = v; const x = p.tareaId && buscarEn(s.tareas, p.tareaId); if (!x) return;
@@ -238,7 +238,7 @@ $("l-areas").addEventListener("change", e => { const {act, id} = e.target.datase
 // ---------- Formularios ----------
 const enviar = (id, fn) => $(id).addEventListener("submit", e => { e.preventDefault(); fn(); });
 const anotar = (campo, aviso) => { const v = $(campo).value.trim(); if (!v) return; $(campo).value = ""; cambiar(s => s.bandeja.push({id: uid(), texto: v, creado: Date.now()}), aviso); $(campo).focus(); };
-enviar("f-bandeja", () => anotar("i-bandeja", "Anotado en la bandeja"));
+enviar("f-bandeja", () => anotar("i-nota", "Anotado en la bandeja"));
 enviar("f-rapida", () => anotar("i-rapida", "Anotado en la bandeja"));
 enviar("f-distrae", () => anotar("i-distrae", "Anotado en tu bandeja. ¡Seguí!"));
 enviar("f-tarea", () => { const v = $("i-t-txt").value.trim(); if (!v) return;
@@ -261,9 +261,10 @@ enviar("f-captura", () => { const v = $("i-captura").value.trim(); if (!v) retur
 enviar("f-prio-tarea", () => { const t = buscarEn(st.tareas, $("s-prio-tarea").value); if (t) sumarPrioridad(t.texto, t.id); });
 enviar("f-area", () => { const v = $("i-area").value.trim(); if (!v) return; $("i-area").value = ""; cambiar(s => s.areas.push({id: uid(), nombre: v}), "Área agregada"); });
 
-function formHabito(form, h, boton) {
-  const est = {tipo: h ? tipoDe(h) : "diario", dias: h && h.tipo === "fijo" ? h.dias.slice() : [1, 3, 5], veces: h ? h.veces : 3};
-  const nombre = el("input", {clase: "in entero", placeholder: "Ej: Leer 20 minutos", "aria-label": "Hábito", maxlength: 80, required: true, value: h ? h.nombre : ""});
+function formHabito(form, h, boton, b) { // «b»: lo que había a medio cargar
+  const est = b ? {tipo: b.tipo, dias: b.dias, veces: b.veces} : {tipo: h ? tipoDe(h) : "diario", dias: h && h.tipo === "fijo" ? h.dias.slice() : [1, 3, 5], veces: h ? h.veces : 3};
+  const nombre = el("input", {clase: "in entero", placeholder: "Ej: Leer 20 minutos", "aria-label": "Hábito", maxlength: 80, required: true, value: b ? b.nombre : h ? h.nombre : ""});
+  form.borrador = () => ({nombre: nombre.value, tipo: est.tipo, dias: est.dias.slice(), veces: est.veces});
   const tipos = [["diario", "Todos los días", "Siempre"], ["dias", "Días fijos", "Los que elijas"], ["semana", "Por semana", "Cuando puedas"]].map(([t, a, b]) => el("button", {type: "button", data: {tipo: t}}, a, el("small", null, b)));
   const dias = el("div", {clase: "dsel", role: "group", "aria-label": "Días"}, SEM.map(x => el("button", {type: "button", data: {d: x}, "aria-label": DIAS[x]}, INI[x])));
   const num = el("b"), veces = el("div", {clase: "paso"}, el("button", {type: "button", data: {v: -1}, "aria-label": "Una menos"}, "−"), num, el("button", {type: "button", data: {v: 1}, "aria-label": "Una más"}, "+"), el("span", null, "por semana"));
@@ -304,7 +305,7 @@ enviar("f-editar", () => { const v = $("e-txt").value.trim(), id = editando; if 
   cambiar(s => { const t = buscarEn(s.tareas, id); if (!t) return; Object.assign(t, {texto: v, area: n.area, prioridad: n.prioridad, fecha: n.fecha, subtareas: subsDesde(n.subs, t.subtareas)});
     Object.values(s.dias).forEach(d => d.prioridades.forEach(p => { if (p.tareaId === id) p.texto = v; })); }, "Tarea actualizada"); });
 $("e-borrar").addEventListener("click", () => { const id = editando, t = buscarEn(st.tareas, id); cerrarDialogos(); if (t) cambiar(s => quitar(s.tareas, id), "Borraste " + corto(t.texto)); });
-function abrirHabito(id) { const h = buscarEn(st.habitos, id); if (!h) return; editando = id; leerEditado = formHabito($("f-editar-h"), h, "Guardar"); $("d-habito").showModal(); }
+function abrirHabito(id, b) { const h = buscarEn(st.habitos, id); if (!h) return; editando = id; leerEditado = formHabito($("f-editar-h"), h, "Guardar", b); $("d-habito").showModal(); }
 $("f-editar-h").addEventListener("click", e => { if (!e.target.closest("[data-borrar]")) return; const id = editando, h = buscarEn(st.habitos, id); cerrarDialogos(); if (h) cambiar(s => quitar(s.habitos, id), "Borraste " + corto(h.nombre)); });
 enviar("f-editar-h", () => { const d = leerEditado && leerEditado(), id = editando; if (!d || !id) return; cerrarDialogos(); if (!buscarEn(st.habitos, id)) { toast("Ese hábito se borró en otro dispositivo."); return; } cambiar(s => { const h = buscarEn(s.habitos, id); if (h) Object.assign(h, d); }, "Hábito actualizado"); });
 
@@ -418,10 +419,12 @@ const confirmar = (motivo, mail, anterior) => motivo === "otra"
   ? preguntar("Es otra cuenta", ["Los datos que ves son de " + (anterior || "otra cuenta") + " y vas a entrar con " + mail + ".", "No se mezclan: los de la cuenta anterior quedan guardados aparte en este dispositivo y vuelven si la conectás de nuevo."], [["Entrar con " + (mail || "esta cuenta"), true, "pri"], ["Cancelar", false]])
   : preguntar("Unir con tu Drive", ["Este dispositivo ya tiene " + resumen(contar(st)) + ". Se van a sumar a lo que haya en el Drive de " + mail + ", sin reemplazar nada."], [["Unir", true, "pri"], ["Cancelar", false]]);
 const AVISOS = {bloqueada: "El navegador bloqueó la ventana de Google. Permitila y probá de nuevo.", permiso: "Falta el permiso de Drive. Probá de nuevo y dejá marcada la casilla.", red: "No pude conectarme con Google. Revisá tu conexión.", vencido: "Google no aceptó el acceso. Probá de nuevo.", espacio: "No queda espacio en este dispositivo para guardar otra cuenta."};
+let conectando = false; // con la ventana de Google abierta no se recarga
 async function conectarGoogle(elegir) {
-  $("o-conex").hidden = true;
+  $("o-conex").hidden = true; conectando = true;
   try { if (await sincro.conectar({elegir, confirmar})) toast("Conectado con Google Drive."); }
   catch (e) { if (e && e.tipo === "cerrada") return; $("o-conex").textContent = (e && AVISOS[e.tipo]) || "No se pudo conectar con Google. Probá de nuevo en un rato."; $("o-conex").hidden = false; if (location.hash !== "#ajustes") location.hash = "#ajustes"; }
+  finally { conectando = false; }
 }
 async function desconectarGoogle() {
   const s = sincro.estado();
@@ -448,19 +451,45 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedido
 window.addEventListener("appinstalled", () => { pedido = null; pintarInstalar(); toast("App instalada."); });
 $("b-instalar").addEventListener("click", async () => { if (!pedido) return; pedido.prompt(); await pedido.userChoice; pedido = null; pintarInstalar(); });
 
+// Al actualizar se recarga sin perder lo que esté a medio escribir. Las otras ventanas esperan a que se termine.
+let pedida = false, recargando = false, tRecarga = null;
+async function recargar() {
+  clearTimeout(tRecarga); if (recargando) return;
+  if (!guardado || conectando || $("d-confirma").open || (!pedida && escribiendo())) { tRecarga = setTimeout(recargar, 1500); return; }
+  recargando = true; await soltarCampo();
+  const dialogo = ["d-tarea", "d-habito", "velo-q"].find(x => $(x).open) || "";
+  if (guardado && guardarBorrador({agTab, filtroArea, filtroEst, habDia, qDest, dialogo, editando, nuevo: $("f-habito").borrador(), habito: dialogo === "d-habito" ? $("f-editar-h").borrador() : null})) { location.reload(); return; }
+  recargando = false; toast("Terminá lo que estás escribiendo y volvé a abrir la app para actualizarla.");
+}
+function devolverBorrador(b) {
+  const v = b.vista;
+  if (v.nuevo) leerNuevo = formHabito($("f-habito"), null, "Crear hábito", v.nuevo);
+  ponerCampos(b); qDest = v.qDest; presionar("[data-q]", x => x.dataset.q === qDest);
+  if (v.dialogo === "velo-q") $("velo-q").showModal();
+  else if (v.dialogo === "d-tarea") { abrirTarea(v.editando); ponerEdicion(b); }
+  else if (v.dialogo === "d-habito") abrirHabito(v.editando, v.habito);
+  volverAlLugar(b);
+}
+
 async function prepararSinInternet() {
   if (!("serviceWorker" in navigator)) return;
   try {
     const habia = !!navigator.serviceWorker.controller, r = await navigator.serviceWorker.register("sw.js");
-    const ofrecer = w => toast("Hay una versión nueva.", "Actualizar", () => w.postMessage("activar"));
+    const ofrecer = w => toast("Hay una versión nueva.", "Actualizar", () => {
+      if (!guardado) { toast("El navegador no deja guardar. Descargá un respaldo antes de actualizar."); return; }
+      pedida = true; w.postMessage("activar"); });
     if (r.waiting && habia) ofrecer(r.waiting);
     r.addEventListener("updatefound", () => { const w = r.installing; if (w) w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) ofrecer(w); }); });
-    if (habia) navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
+    if (habia) navigator.serviceWorker.addEventListener("controllerchange", recargar);
   } catch (e) {}
 }
 
 // ---------- Arranque ----------
-iniciar(); ir(); render(); pintarInstalar(); latido();
+iniciar();
+const borrador = tomarBorrador();
+if (borrador) ({agTab, filtroArea, filtroEst, habDia} = borrador.vista);
+ir(); render(); pintarInstalar(); latido();
+if (borrador) try { devolverBorrador(borrador); } catch (e) {}
 setInterval(latido, 500);
 sincro.iniciarSincro();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { alVolver(); latido(); } });

@@ -1,9 +1,9 @@
 // Guarda la app en el dispositivo para que abra sin internet.
 // Al publicar cambios hay que subir VERSION: así cada dispositivo baja la versión nueva completa.
-const VERSION = "4";
+const VERSION = "5";
 const PRE = "centro-de-mando-", CACHE = PRE + VERSION;
 const ARCHIVOS = ["./", "index.html", "privacidad.html", "manifest.webmanifest", "css/estilos.css", "css/temas.css",
-  "js/app.js", "js/tema.js", "js/tema-arranque.js", "js/util.js", "js/datos.js", "js/estado.js", "js/calculos.js", "js/pomodoro.js", "js/unir.js", "js/config.js",
+  "js/app.js", "js/borradores.js", "js/tema.js", "js/tema-arranque.js", "js/util.js", "js/datos.js", "js/estado.js", "js/calculos.js", "js/pomodoro.js", "js/unir.js", "js/config.js",
   "js/conexiones/index.js", "js/conexiones/google.js", "js/conexiones/drive.js", "js/conexiones/ronda.js", "js/conexiones/sincro.js",
   "fondos/rosa-estampado.webp", "fondos/monte-vertical.webp", "fondos/monte-horizontal.webp",
   "fuentes/geist.woff2", "fuentes/geist-mono.woff2", "iconos/icono.svg", "iconos/icono-192.png", "iconos/icono-512.png", "iconos/icono-maskable-512.png", "iconos/apple-touch-icon.png"];
