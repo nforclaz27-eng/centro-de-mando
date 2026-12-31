@@ -435,7 +435,8 @@ function preguntar(titulo, parrafos, botones) {
   return new Promise(ok => { const d = $("d-confirma"); let r = null;
     $("conf-t").textContent = titulo; poner("conf-c", parrafos.map(p => el("p", null, p)));
     poner("conf-b", botones.map(([t, v, clase]) => { const b = el("button", {clase: "btn " + (clase || ""), type: "button"}, t); b.onclick = () => { r = v; ok(v); d.close(); }; return b; }));
-    d.addEventListener("close", () => ok(r), {once: true}); if (d.open) d.close(); d.showModal(); });
+    const fin = () => { if (d.open) return; d.removeEventListener("close", fin); ok(r); }; // el cierre de una pregunta anterior puede llegar tarde: no cancela esta
+    d.addEventListener("close", fin); if (d.open) d.close(); d.showModal(); });
 }
 const confirmar = (motivo, mail, anterior) => motivo === "otra"
   ? preguntar("Es otra cuenta", ["Los datos que ves son de " + (anterior || "otra cuenta") + " y vas a entrar con " + mail + ".", "No se mezclan: los de la cuenta anterior quedan guardados aparte en este dispositivo y vuelven si la conectás de nuevo."], [["Entrar con " + (mail || "esta cuenta"), true, "pri"], ["Cancelar", false]])
