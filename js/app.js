@@ -399,7 +399,7 @@ function pintarSincro() {
   $("a-datos").textContent = si ? "Quedan guardados en este dispositivo y en la carpeta «Centro de mando» de tu Drive." : "Quedan guardados en este navegador. Si borrás los datos del sitio, se pierden: exportá un respaldo cada tanto.";
   const c = copiaAnterior(); $("f-copia").hidden = !c; if (c) $("copia-t").textContent = "De antes de la última unión o importación (" + hace(c.ts) + ").";
   const dueno = !si && cuenta(), detalle = {ok: "Sincronizado " + hace(s.ultima) + ".", pendiente: "Subiendo cambios…", sinred: "Sin conexión. Se sincroniza solo cuando vuelva.", error: sincro.FALLOS[s.fallo] || sincro.FALLOS.google,
-    reconectar: "Google cortó el permiso y hay que aceptarlo de nuevo." + (s.pendiente ? " Tus cambios están guardados acá y se suben al volver a conectar." : "")}[s.e];
+    reconectar: "Hay que aceptar de nuevo el permiso de Google." + (s.pendiente ? " Tus cambios están guardados acá y se suben al volver a conectar." : "")}[s.e];
   const firma = JSON.stringify([s.e, s.mail, detalle, dueno && dueno.mail]); if (firma === conexAntes) return; conexAntes = firma; // no redibujar bajo el dedo
   poner("l-conex", CONEXIONES.map(x => el("div", {clase: "conex"}, el("div", null, el("b", null, x.nombre), el("span", null, x.id === "drive" && si ? s.mail : x.detalle),
       x.id === "drive" && si && el("span", null, detalle), x.id === "drive" && dueno && el("span", null, "Los datos de este dispositivo son de " + (dueno.mail || "otra cuenta") + "."),
