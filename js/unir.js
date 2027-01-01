@@ -50,13 +50,15 @@ export function unir(x, y) {
   o.areas = unirLista(a.areas, b.areas, borrados);
   o.habitos = unirLista(a.habitos, b.habitos, borrados, unirHabito);
   o.agenda = Object.assign({}, b.agenda, a.agenda, {fijos: unirLista(a.agenda.fijos, b.agenda.fijos, borrados).sort(porId), bloques: unirLista(a.agenda.bloques, b.agenda.bloques, borrados).sort(porId)});
+  const porFecha = (p, q) => p.creada - q.creada || porId(p, q);
+  o.oraciones = Object.assign({}, b.oraciones, a.oraciones, {carpetas: unirLista(a.oraciones.carpetas, b.oraciones.carpetas, borrados).sort(porFecha), fotos: unirLista(a.oraciones.fotos, b.oraciones.fotos, borrados).sort(porFecha)});
   o.dias = {};
   claves(a.dias, b.dias).forEach(k => {
     const da = a.dias[k], db = b.dias[k], l = unirLista((da || {}).prioridades || [], (db || {}).prioridades || [], borrados);
     const menor = {}; l.forEach(p => { if (p.tareaId && !(menor[p.tareaId] <= p.id)) menor[p.tareaId] = p.id; }); // la misma tarea elegida en los dos: queda una
     o.dias[k] = Object.assign({}, db, da, {prioridades: l.filter(p => !p.tareaId || menor[p.tareaId] === p.id)});
   });
-  const quedan = [o.bandeja, o.tareas, o.areas, o.habitos, o.agenda.fijos, o.agenda.bloques, ...Object.values(o.dias).map(d => d.prioridades)].flat();
+  const quedan = [o.bandeja, o.tareas, o.areas, o.habitos, o.agenda.fijos, o.agenda.bloques, o.oraciones.carpetas, o.oraciones.fotos, ...Object.values(o.dias).map(d => d.prioridades)].flat();
   quedan.forEach(e => { delete borrados[e.id]; });
   o.borrados = borrados;
   o.pomodoro = unirPomodoro(a.pomodoro, b.pomodoro, Object.assign({}, b.pomodoro, a.pomodoro));

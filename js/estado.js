@@ -1,7 +1,7 @@
 // Estado de la app: se guarda primero en el dispositivo y avisa cuando cambia.
 // Cada cuenta de Google tiene sus propios datos: los de una nunca se mezclan con los de otra.
 import {clon} from "./util.js";
-import {nuevo, migrar, podar, sellar, revivirPomodoro, leerJSON} from "./datos.js";
+import {nuevo, migrar, podar, sellar, revivirPomodoro, leerJSON, sumarOraciones} from "./datos.js";
 import {unir, canon} from "./unir.js";
 
 const PRE = "centro-de-mando:", LS = PRE + "datos", COPIA = PRE + "copia", DANADO = PRE + "danado", CUENTA = PRE + "cuenta";
@@ -75,7 +75,8 @@ export const copiaAnterior = () => { const c = leerLS(COPIA); return c && c.dato
 
 const vaciarEn = (s, datos) => { Object.keys(s).forEach(k => { delete s[k]; }); Object.assign(s, clon(datos)); };
 export function reemplazar(datos, aviso) {
-  guardarCopia(true);
+  guardarCopia(true); refrescar();
+  datos = Object.assign({}, datos, {oraciones: sumarOraciones(st.oraciones, datos.oraciones)});
   const c = cuenta(); // con cuenta, lo importado tiene que ganarle a lo que hay en Drive
   cambiar(s => { vaciarEn(s, datos); if (c) s.pomodoro.reinicio = Date.now(); }, aviso, !c);
 }

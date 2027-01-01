@@ -5,7 +5,7 @@ export function crearApi(token, opciones) {
   async function api(url, o) {
     for (let intento = 0; ; intento++) {
       let r;
-      try { r = await pedir(url, Object.assign({}, o, {headers: Object.assign({Authorization: "Bearer " + token}, (o || {}).headers), signal: AbortSignal.timeout(30000)})); }
+      try { r = await pedir(url, Object.assign({}, o, {headers: Object.assign({Authorization: "Bearer " + token}, (o || {}).headers), signal: AbortSignal.timeout((o || {}).espera || 30000)})); }
       catch (e) { throw {tipo: "red"}; }
       if (r.ok) return r;
       let motivo = ""; try { const j = await r.json(); motivo = ((j.error.errors || [])[0] || {}).reason || j.error.status || ""; } catch (e) {}

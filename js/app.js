@@ -9,6 +9,7 @@ import {CONEXIONES} from "./conexiones/index.js";
 import * as sincro from "./conexiones/sincro.js";
 import * as calendario from "./conexiones/calendario.js";
 import * as dia from "./dia.js";
+import * as oraciones from "./oraciones.js";
 import {aHora, aMinutos, hecho, bloquePendiente, nuevoBloque, SIN_DURACION} from "./organizador.js";
 
 const area = id => st.areas.find(a => a.id === id);
@@ -46,7 +47,7 @@ function render() {
   const foco = claveFoco(document.activeElement), hoy = new Date(), k = diaActual = clave(hoy);
   $("fecha").textContent = DIAS[hoy.getDay()] + " " + hoy.getDate() + " de " + MESES[hoy.getMonth()];
   pintarSincro();
-  renderInicio(hoy, k); renderTareas(k); renderHabitos(hoy); renderBandeja(); renderAgregar(k); dia.renderDia(); pintarPomo();
+  renderInicio(hoy, k); renderTareas(k); renderHabitos(hoy); renderBandeja(); renderAgregar(k); dia.renderDia(); oraciones.render(); pintarPomo();
   if (foco) { const n = [...document.querySelectorAll("[data-act],[data-area]")].find(x => claveFoco(x) === foco && x.offsetParent); if (n) n.focus({preventScroll: true}); }
 }
 const svg = (tag, props, ...h) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); Object.entries(props).forEach(([a, b]) => n.setAttribute(a, b)); n.append(...h); return n; };
@@ -170,17 +171,18 @@ function renderAgregar(k) {
 }
 
 // ---------- Navegación ----------
-const VISTAS = ["inicio", "dia", "tareas", "habitos", "pomodoro", "bandeja", "ajustes", "agregar"];
+const VISTAS = ["inicio", "dia", "oraciones", "tareas", "habitos", "pomodoro", "bandeja", "ajustes", "agregar"];
 let agTab = "a-tarea", vistaActual = "";
 function ir() {
-  const h = location.hash.slice(1), v = VISTAS.includes(h) ? h : "inicio";
+  const [h, ...resto] = location.hash.slice(1).split("/"), v = VISTAS.includes(h) ? h : "inicio";
   VISTAS.forEach(x => { $("v-" + x).hidden = x !== v; });
   document.body.dataset.v = v;
   document.querySelectorAll("nav a").forEach(a => a.dataset.a === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (v === "agregar") mostrarAgregar();
   if (v === "dia") dia.renderDia();
+  let arriba = true; if (v === "oraciones") arriba = oraciones.ruta(resto) || vistaActual !== v; else oraciones.salir();
   if (vistaActual && vistaActual !== v) $("main").focus({preventScroll: true});
-  vistaActual = v; window.scrollTo(0, 0);
+  vistaActual = v; if (arriba) window.scrollTo(0, 0);
 }
 function mostrarAgregar() {
   document.querySelectorAll("#v-agregar > .seccion").forEach(s => { s.hidden = s.id !== agTab; });
@@ -390,7 +392,7 @@ function descargar(datos, nombre) {
 $("b-copia").addEventListener("click", () => { const c = copiaAnterior(); if (c) descargar(c.datos, "centro-de-mando-copia-" + clave(new Date(c.ts))); });
 $("b-export").addEventListener("click", () => {
   descargar(st, "centro-de-mando-" + clave());
-  salida("bien", "Respaldo descargado: " + resumen(contar(st)) + "."); });
+  salida("bien", "Respaldo descargado: " + resumen(contar(st)) + "." + (st.oraciones.fotos.length ? " Las fotos de Oraciones no van adentro: solo sus títulos y carpetas." : "")); });
 $("b-copiar").addEventListener("click", async () => { const txt = JSON.stringify(st, null, 1);
   try { await navigator.clipboard.writeText(txt); salida("bien", "Respaldo copiado. Pegalo en un archivo o en tus notas."); } catch (e) { $("t-json").value = txt; $("t-json").select(); salida("", "No pude copiar solo: el texto quedó seleccionado arriba, copialo a mano."); } });
 function proponerImportar(txt) {
@@ -398,13 +400,13 @@ function proponerImportar(txt) {
   const si = el("button", {clase: "btn pri", type: "button"}, "Importar"), no = el("button", {clase: "btn", type: "button"}, "Cancelar");
   si.onclick = () => { reemplazar(r.datos, "Respaldo importado"); $("t-json").value = ""; salida("bien", "Listo. Ahora tenés " + resumen(contar(st)) + "."); };
   no.onclick = () => { $("o-resp").hidden = true; };
-  salida("", el("p", null, "El respaldo trae " + resumen(contar(r.datos)) + "." + (hayDatos(st) ? (cuenta() ? " Reemplaza lo que hay ahora, también en tu Drive y tus otros dispositivos: " : " Reemplaza lo que hay ahora en este dispositivo: ") + resumen(contar(st)) + "." : "")), el("div", {clase: "botones"}, si, no));
+  salida("", el("p", null, "El respaldo trae " + resumen(contar(r.datos)) + "." + (st.oraciones.fotos.length ? " Tus fotos de Oraciones no se tocan." : "") + (hayDatos(st) ? (cuenta() ? " Reemplaza lo que hay ahora, también en tu Drive y tus otros dispositivos: " : " Reemplaza lo que hay ahora en este dispositivo: ") + resumen(contar(st)) + "." : "")), el("div", {clase: "botones"}, si, no));
 }
 enviar("f-import", () => { const v = $("t-json").value.trim(); if (v) proponerImportar(v); });
 $("i-file").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return; try { proponerImportar(await f.text()); } catch (err) { salida("mal", "No pude abrir ese archivo."); } e.target.value = ""; });
-$("b-borrar").addEventListener("click", () => { $("borrar-t").textContent = "¿Seguro? Se borra todo lo de este dispositivo" + (cuenta() ? ", y también lo de tu Drive y tus otros dispositivos" : "") + ". Mejor descargá un respaldo antes."; $("c-borrar").hidden = false; $("b-borrar-no").focus(); });
+$("b-borrar").addEventListener("click", () => { $("borrar-t").textContent = "¿Seguro? Se borra todo lo de este dispositivo" + (st.oraciones.fotos.length ? ", incluidas tus " + plural(st.oraciones.fotos.length, "foto", "fotos") + " de Oraciones" : "") + (cuenta() ? ", y también lo de tu Drive y tus otros dispositivos" : "") + ". Mejor descargá un respaldo antes."; $("c-borrar").hidden = false; $("b-borrar-no").focus(); });
 $("b-borrar-no").addEventListener("click", () => { $("c-borrar").hidden = true; });
-$("b-borrar-si").addEventListener("click", () => { $("c-borrar").hidden = true; $("o-resp").hidden = true; borrarTodo("Borraste todo"); });
+$("b-borrar-si").addEventListener("click", () => { $("c-borrar").hidden = true; $("o-resp").hidden = true; borrarTodo("Borraste todo"); oraciones.limpiarLuego(); });
 
 // ---------- Ajustes, bienvenida e instalación ----------
 const hace = ts => { const m = Math.round((Date.now() - ts) / 60000); return !ts ? "todavía no" : m < 1 ? "recién" : m < 60 ? "hace " + m + " min" : fechaLinda(clave(new Date(ts))).toLowerCase() + " " + new Date(ts).toTimeString().slice(0, 5); };
@@ -476,7 +478,7 @@ async function desconectarGoogle() {
 $("l-conex").addEventListener("click", e => { const b = e.target.closest("[data-con]"); if (!b) return;
   ({conectar: () => conectarGoogle(true), reconectar: () => conectarGoogle(false), ahora: () => sincro.sincronizar(), salir: desconectarGoogle, cal: () => conectarCalendar(calendario.estado().e === "reconectar"), "cal-ahora": () => calendario.sincronizar(), "cal-salir": desconectarCalendar})[b.dataset.con](); });
 $("sync").addEventListener("click", e => { if (guardado && sincro.estado().e === "reconectar") { e.preventDefault(); conectarGoogle(false); } });
-sincro.alCambiarEstado(pintarSincro);
+sincro.alCambiarEstado(() => { pintarSincro(); oraciones.render(); });
 const HOLA = "centro-de-mando:hola";
 function cerrarHola() { try { localStorage.setItem(HOLA, "1"); } catch (e) {} if ($("d-hola").open) $("d-hola").close(); }
 $("hola-si").addEventListener("click", cerrarHola);
@@ -496,7 +498,7 @@ $("b-instalar").addEventListener("click", async () => { if (!pedido) return; ped
 let pedida = false, recargando = false, tRecarga = null;
 async function recargar() {
   clearTimeout(tRecarga); if (recargando) return;
-  if (!guardado || conectando || $("d-confirma").open || dia.abierto() || (!pedida && escribiendo())) { tRecarga = setTimeout(recargar, 1500); return; }
+  if (!guardado || conectando || $("d-confirma").open || dia.abierto() || oraciones.abierto() || (!pedida && escribiendo())) { tRecarga = setTimeout(recargar, 1500); return; }
   recargando = true; await soltarCampo();
   if (guardado && guardarTodo()) { location.reload(); return; }
   recargando = false; toast("Terminá lo que estás escribiendo y volvé a abrir la app para actualizarla.");
@@ -536,7 +538,7 @@ if (borrador) { ({agTab, filtroArea, filtroEst, habDia} = borrador.vista); dia.d
 ir(); render(); pintarInstalar(); latido();
 if (borrador) try { devolverBorrador(borrador); } catch (e) {}
 setInterval(latido, 500);
-sincro.iniciarSincro(); calendario.iniciarCalendario();
+oraciones.iniciar({toast, preguntar}).finally(() => sincro.iniciarSincro()); calendario.iniciarCalendario();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { alVolver(); latido(); } });
 window.addEventListener("pageshow", e => { if (e.persisted) { conectando = false; tomarBorrador(); alVolver(); } }); // volvió atrás desde Google
 if (ilegible) toast("No pude leer los datos guardados. Dejé una copia aparte; si tenés un respaldo, importalo.");

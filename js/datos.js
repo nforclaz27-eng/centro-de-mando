@@ -15,6 +15,8 @@ export const PARTES = {
 export const modDe = x => x.mod || Math.max(x.creada || 0, x.hechaEn || 0, x.creado || 0);
 export const leerJSON = txt => JSON.parse(String(txt).replace(/^\uFEFF/, ""), (k, v) => k === "__proto__" ? undefined : v);
 
+// Sube cuando un dispositivo sin actualizar podría pisar algo nuevo: ese deja de sincronizar hasta actualizarse.
+export const ESQUEMA = 3; // 3: Oraciones
 export const VERSION = 8; // misma versión que el Centro original: los respaldos sirven en los dos
 
 // Los id de las áreas iniciales son fijos para que no se dupliquen entre dispositivos.
@@ -27,12 +29,13 @@ export function nuevo() {
   return {version: VERSION, actualizado: 0, bandeja: [], tareas: [], areas: areasBase(), habitos: [], dias: {},
     pomodoro: {ajustes: ajustesBase(), conteo: {}, minutos: {}, bloques: {}, banco: 0, lotes: [], ganado: {}, gastado: {}, inicioDia: {}, bonus: {},
       sesion: {abierta: false, redes: 0, dia: ""}, uso: null, timer: null, log: []},
-    agenda: agendaBase(), planes: {}, gym: {rutinas: [], activa: "", sesion: null}, estudio: {planes: [], ajustes: {}},
-    borrados: {}, mods: {}, esquema: 2};
+    agenda: agendaBase(), oraciones: {carpetas: [], fotos: []}, planes: {}, gym: {rutinas: [], activa: "", sesion: null}, estudio: {planes: [], ajustes: {}},
+    borrados: {}, mods: {}, esquema: ESQUEMA};
 }
 
 const objetos = l => Array.isArray(l) ? l.filter(esObj) : [];
 const texto = (x, max) => String(x == null ? "" : x).slice(0, max);
+export const nombreCarpeta = x => texto(x, 200).normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 60).trim();
 const nroPositivo = x => { const n = Number(x); return isFinite(n) && n > 0 ? n : 0; };
 
 function limpiarTimer(t) {
@@ -91,7 +94,7 @@ export function migrar(d) {
     const de = l => new Set(l.map(x => x.mod).filter(Boolean)), enAreas = de(o.areas), resto = de([...o.tareas, ...o.habitos, ...o.bandeja]);
     [...o.areas, ...o.tareas, ...o.habitos, ...o.bandeja].forEach(x => { if (enAreas.has(x.mod) && resto.has(x.mod)) delete x.mod; });
   }
-  o.esquema = 2;
+  o.esquema = ESQUEMA;
   [...o.areas, ...o.tareas, ...o.habitos, ...o.bandeja, ...Object.values(o.dias).flatMap(x => x.prioridades)].forEach(x => { if ("mod" in x && !nroPositivo(x.mod)) delete x.mod; });
   o.habitos.forEach(h => Object.entries(h.marcas).forEach(([k, m]) => { if (!esFecha(k) || !esObj(m) || !nroPositivo(m.ts)) delete h.marcas[k]; }));
   ["borrados", "mods"].forEach(n => Object.entries(o[n]).forEach(([k, ts]) => { if (!nroPositivo(ts)) delete o[n][k]; }));
@@ -120,6 +123,13 @@ export function migrar(d) {
   ag.bloques.forEach(b => { b.texto = texto(b.texto, 200); if (typeof b.tareaId !== "string") b.tareaId = ""; b.hecha = !!b.hecha; b.avisar = !!b.avisar; if (b.origen !== "plan") b.origen = "mano"; b.creado = nroPositivo(b.creado); });
   [...ag.fijos, ...ag.bloques].forEach(x => { if ("mod" in x && !nroPositivo(x.mod)) delete x.mod; });
 
+  // Acá van solo nombres y títulos: las imágenes están aparte, en js/fotos.js y en Drive.
+  const or = o.oraciones = Object.assign({}, esObj(o.oraciones) ? o.oraciones : {}), unicos = l => { const v = new Set(); return objetos(l).filter(x => typeof x.id === "string" && /^[\w-]{1,60}$/.test(x.id) && !v.has(x.id) && v.add(x.id)); };
+  or.carpetas = unicos(or.carpetas); or.fotos = unicos(or.fotos);
+  or.carpetas.forEach(c => { c.nombre = nombreCarpeta(c.nombre) || "Sin nombre"; });
+  or.fotos.forEach(f => { f.titulo = texto(f.titulo, 120); if (typeof f.carpeta !== "string") f.carpeta = ""; });
+  [...or.carpetas, ...or.fotos].forEach(x => { x.creada = nroPositivo(x.creada); if ("mod" in x && !nroPositivo(x.mod)) delete x.mod; });
+
   if (!esObj(o.gym)) o.gym = nuevo().gym;
   if (!esObj(o.estudio)) o.estudio = nuevo().estudio;
   o.version = VERSION;
@@ -137,14 +147,21 @@ export function leerRespaldo(txt) {
     if (d[lista] === undefined) continue;
     if (!Array.isArray(d[lista]) || d[lista].some(x => !esObj(x) || typeof x[c] !== "string")) return {error: "El respaldo está dañado en «" + lista + "»."};
   }
-  for (const k of ["dias", "pomodoro", "planes", "agenda", "gym", "estudio"]) if (d[k] !== undefined && !esObj(d[k])) return {error: "El respaldo está dañado en «" + k + "»."};
+  for (const k of ["dias", "pomodoro", "planes", "agenda", "gym", "estudio", "oraciones"]) if (d[k] !== undefined && !esObj(d[k])) return {error: "El respaldo está dañado en «" + k + "»."};
   let datos; try { datos = migrar(d); } catch (e) { return {error: "No pude leer ese respaldo: tiene datos con un formato inesperado."}; }
   datos.pomodoro.timer = null; // un temporizador viejo no tiene que seguir corriendo
   return {datos};
 }
 
+// Importar un respaldo trae sus carpetas y títulos, pero no saca las fotos que ya están.
+export function sumarOraciones(ahora, respaldo) {
+  const por = new Map(ahora.carpetas.map(c => [c.nombre.toLowerCase(), c.id])), ids = new Set(ahora.carpetas.map(c => c.id)), cambio = new Map();
+  const vienen = respaldo.carpetas.filter(c => { const otra = por.get(c.nombre.toLowerCase()); if (ids.has(c.id) || !otra) return true; cambio.set(c.id, otra); return false; }); // mismo nombre: es la misma carpeta
+  const juntar = (a, b) => { const m = new Map(b.map(x => [x.id, x])), ya = new Set(a.map(x => x.id)); return a.map(x => m.get(x.id) || x).concat(b.filter(x => !ya.has(x.id))); };
+  return {carpetas: juntar(ahora.carpetas, vienen), fotos: juntar(ahora.fotos, respaldo.fotos.map(f => cambio.has(f.carpeta) ? Object.assign({}, f, {carpeta: cambio.get(f.carpeta)}) : f))};
+}
 export const contar = s => ({tareas: s.tareas.length, habitos: s.habitos.length, notas: s.bandeja.length});
-export const hayDatos = s => !!(s.bandeja.length || s.tareas.length || s.habitos.length || s.agenda.fijos.length || Object.keys(s.dias).length || (s.gym.rutinas || []).length || (s.estudio.planes || []).length);
+export const hayDatos = s => !!(s.bandeja.length || s.tareas.length || s.habitos.length || s.agenda.fijos.length || Object.keys(s.dias).length || s.oraciones.carpetas.length || s.oraciones.fotos.length || (s.gym.rutinas || []).length || (s.estudio.planes || []).length);
 
 const haceDias = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
 // Recorta lo muy viejo. No deja marcas de borrado: todos los dispositivos recortan igual.
@@ -187,6 +204,7 @@ export function sellar(antes, ahora, ts, natural) {
   };
   ["bandeja", "tareas", "areas"].forEach(l => lista(antes[l], ahora[l], ["mod"]));
   ["fijos", "bloques"].forEach(l => lista(antes.agenda[l], ahora.agenda[l], ["mod"]));
+  ["carpetas", "fotos"].forEach(l => lista(antes.oraciones[l], ahora.oraciones[l], ["mod"]));
   lista(antes.habitos, ahora.habitos, ["mod", "hechos", "marcas"], (v, x) => {
     const cuando = k => luego((v.marcas[k] || {}).ts);
     x.marcas = Object.assign({}, v.marcas);

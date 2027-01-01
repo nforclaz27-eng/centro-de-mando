@@ -29,6 +29,10 @@ En **Mi día**, tocá **Organizar mi día**: la app propone horarios para tus ta
 
 Si conectás Google Calendar en **Ajustes**, tus eventos cuentan como tiempo ocupado y los bloques aparecen en un calendario nuevo, «Organizador». Google avisa que no verificó la app: hay que tocar **Configuración avanzada** y después **Ir a…**. Sin Calendar, podés cargar tus horarios fijos a mano.
 
+## Oraciones
+
+Fotos ordenadas en carpetas. Quedan en el dispositivo y, si conectás Drive, también en `Centro de mando/Oración/`. Ordenalas desde la app: lo que renombres, muevas o borres ahí se copia en Drive, pero no al revés. El respaldo no incluye las fotos.
+
 ## Para quien toque el código
 
 HTML, CSS y JavaScript sin dependencias ni compilación.
@@ -38,6 +42,8 @@ HTML, CSS y JavaScript sin dependencias ni compilación.
 - Al publicar cambios, subir `VERSION` en `sw.js`. Si se agrega un archivo, sumarlo a la lista de ahí.
 - `servidor/worker.js` corre en Cloudflare Workers y solo mantiene la conexión con Google. Necesita una base D1 llamada `DB` y los secretos `GOOGLE_SECRETO` y `CLAVE` (32 bytes al azar en base64). Se cargan en el panel de Cloudflare, nunca en el código.
 - La dirección del servidor va en `js/config.js` y en `connect-src`, en `index.html`.
+- Para sumar un tema hay que completar las variables que se listan al principio de `css/temas.css`.
+- Si un cambio en los datos pudiera pisarse desde una versión vieja, subir `ESQUEMA` en `js/datos.js`.
 - Nunca subir respaldos ni datos personales.
 
 Tipografías Geist y Geist Mono, con licencia SIL Open Font (`fuentes/LICENCIA.txt`).

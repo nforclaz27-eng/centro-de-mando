@@ -1,5 +1,5 @@
 // Una vuelta de sincronización: mirar qué hay en Drive, unir y subir. No sabe nada de pantallas.
-import {leerJSON, migrar, VERSION} from "../datos.js";
+import {leerJSON, migrar, VERSION, ESQUEMA} from "../datos.js";
 import {canon} from "../unir.js";
 import {esObj} from "../util.js";
 
@@ -14,7 +14,7 @@ export async function ronda(drive, local) {
     let d = null; const txt = await drive.bajar(a.id);
     try { d = leerJSON(txt); } catch (e) {}
     if (!esObj(d) || !Array.isArray(d.tareas)) { await drive.apartar(a.id); continue; } // ilegible: se aparta, no se pisa
-    if ((Number(d.version) || 1) > VERSION || (Number(d.esquema) || 1) > 2) throw {tipo: "version"};
+    if ((Number(d.version) || 1) > VERSION || (Number(d.esquema) || 1) > ESQUEMA) throw {tipo: "version"};
     buenos.push({a, datos: migrar(d)});
   }
   local.vigente();

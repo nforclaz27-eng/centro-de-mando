@@ -1,6 +1,8 @@
 /* TEMAS:estilos inicio
    Bento oscuro = <html> sin data-tema. Los otros: data-tema="claro|rosa|monte". Con imagen propia: data-foto.
-   --a-X color del módulo · --b-X fondo de su tarjeta */
+   --a-X color del módulo · --b-X fondo de su tarjeta
+   PARA SUMAR UN TEMA: completar --a-X y --b-X de cada módulo (prioridades, tareas, habitos, pomodoro, bandeja, estudio, revision, gimnasio, oraciones)
+   más --bg --sup --sup2 --linea --ink --suave --campo --borde --tenue --sobre --riel --barra, y agregarlo en TEMAS (js/tema.js). Bento oscuro los define en css/estilos.css. */
 /* ---------- capa común: pasa a variables los colores que estaban fijos ---------- */
 html[data-tema]{--acento:var(--ink);
   --c-tareas:var(--b-tareas);--c-habitos:var(--b-habitos);--c-pomodoro:var(--b-pomodoro);--c-revision:var(--b-revision);--c-gimnasio:var(--b-gimnasio);--c-estudio:var(--b-estudio);--c-agregar:var(--b-bandeja)}
@@ -9,6 +11,7 @@ html[data-tema] body[data-v=tareas]{--ac:var(--a-tareas)}
 html[data-tema] body[data-v=habitos]{--ac:var(--a-habitos)}
 html[data-tema] body[data-v=pomodoro]{--ac:var(--a-pomodoro)}
 html[data-tema] body[data-v=bandeja]{--ac:var(--a-bandeja)}
+html[data-tema] body[data-v=oraciones]{--ac:var(--a-oraciones)}
 html[data-tema] body:is([data-v=estudio],[data-v=dia]){--ac:var(--a-estudio)}
 html[data-tema] body[data-v=revision]{--ac:var(--a-revision)}
 html[data-tema] body[data-v=gimnasio]{--ac:var(--a-gimnasio)}
@@ -18,6 +21,7 @@ html[data-tema] [data-mod=habitos]{--ac:var(--i-habitos,var(--a-habitos));--mb:v
 html[data-tema] [data-mod=pomodoro]{--ac:var(--i-pomodoro,var(--a-pomodoro));--mb:var(--b-pomodoro)}
 html[data-tema] [data-mod=bandeja]{--ac:var(--i-bandeja,var(--a-bandeja));--mb:var(--b-bandeja)}
 html[data-tema] :is([data-mod=estudio],[data-mod=dia]){--ac:var(--i-estudio,var(--a-estudio));--mb:var(--b-estudio)}
+html[data-tema] [data-mod=oraciones]{--ac:var(--i-oraciones,var(--a-oraciones));--mb:var(--b-oraciones)}
 html[data-tema] [data-mod=revision]{--ac:var(--i-revision,var(--a-revision));--mb:var(--b-revision)}
 html[data-tema] [data-mod=gimnasio]{--ac:var(--i-gimnasio,var(--a-gimnasio));--mb:var(--b-gimnasio)}
 html[data-tema] :is(.bloque,.extra,.modcab){color:var(--ink)}
@@ -48,7 +52,7 @@ html[data-tema=claro]{color-scheme:light;
   --bg:#F1F2F4;--sup:#fff;--sup2:#E5E7EB;--linea:rgba(20,24,32,.13);--ink:#15181E;--suave:#535A66;
   --campo:rgba(255,255,255,.8);--borde:rgba(20,24,32,.2);--tenue:#666D79;--sobre:#fff;--riel:rgba(20,24,32,.13);--barra:#fff;
   --anillo:#E09A00;
-  --a-prioridades:#855600;--a-tareas:#0B62A8;--a-habitos:#15703A;--a-pomodoro:#BE2F2F;--a-bandeja:#4A505B;--a-estudio:#0B6A62;--a-revision:#6440BC;--a-gimnasio:#984106;
+  --a-prioridades:#855600;--a-tareas:#0B62A8;--a-habitos:#15703A;--a-pomodoro:#BE2F2F;--a-bandeja:#4A505B;--a-estudio:#0B6A62;--a-revision:#6440BC;--a-oraciones:#3D43AE;--b-oraciones:#DFE1FC;--a-gimnasio:#984106;
   --b-prioridades:#fff;--b-tareas:#D8E9FA;--b-habitos:#D6F0DF;--b-pomodoro:#FBDEDC;--b-bandeja:#fff;--b-estudio:#D0EFEB;--b-revision:#E6DEFA;--b-gimnasio:#FCE3CD}
 html[data-tema=claro] [data-mod]{background:linear-gradient(150deg,color-mix(in srgb,var(--ac) 9%,var(--mb)),var(--mb) 60%);border-color:color-mix(in srgb,var(--ac) 20%,transparent);box-shadow:0 1px 2px rgba(20,24,32,.07)}
 
@@ -59,7 +63,7 @@ html[data-tema=rosa]{color-scheme:light;
   --campo:rgba(255,255,255,.78);--borde:rgba(150,60,95,.26);--tenue:#76455D;--sobre:#fff;--riel:rgba(150,60,95,.17);--barra:#FFF7F6;
   --f:"Quicksand","Segoe UI",sans-serif;--cur:"Dancing Script","Segoe Script",cursive;--tit:"Playfair Display",Georgia,serif;
   --anillo:#E0799B;
-  --a-prioridades:#8A5200;--a-tareas:#2A5F9E;--a-habitos:#22693F;--a-pomodoro:#B02C57;--a-bandeja:#7A4A62;--a-estudio:#0D6864;--a-revision:#6A42B0;--a-gimnasio:#9A430F;
+  --a-prioridades:#8A5200;--a-tareas:#2A5F9E;--a-habitos:#22693F;--a-pomodoro:#B02C57;--a-bandeja:#7A4A62;--a-estudio:#0D6864;--a-revision:#6A42B0;--a-oraciones:#4543A3;--b-oraciones:#E0E0FC;--a-gimnasio:#9A430F;
   --b-prioridades:#FFF2C9;--b-tareas:#D3E6FC;--b-habitos:#D2F1DC;--b-pomodoro:#FFCFDB;--b-bandeja:#FFF8F3;--b-estudio:#C9EEEA;--b-revision:#E5D8FB;--b-gimnasio:#FFDCC4;
   --mono:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 40%22%3E%3Cg stroke=%22%23A83C61%22 stroke-width=%221.3%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M35 21 23 38l7-2 4 4 6-17Zm10 0 12 17-7-2-4 4-6-17Z%22 fill=%22%23E98FAD%22/%3E%3Cpath d=%22M38 18C28 4 8 0 5 6s0 22 5 24 22-3 28-10Z%22 fill=%22%23F6B3C8%22/%3E%3Cpath d=%22M42 18C52 4 72 0 75 6s0 22-5 24-22-3-28-10Z%22 fill=%22%23F6B3C8%22/%3E%3Cpath d=%22M36 17C28 13 18 11 12 13m24 6c-8 0-15 2-20 6M44 17c8-4 18-6 24-4m-24 6c8 0 15 2 20 6%22 fill=%22none%22/%3E%3Crect x=%2234%22 y=%2212%22 width=%2212%22 height=%2213%22 rx=%225%22 fill=%22%23E98FAD%22/%3E%3C/g%3E%3C/svg%3E");--flor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 96 72%22%3E%3Cg fill=%22none%22 stroke=%22%238DB59A%22 stroke-width=%222%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M70 26C52 22 30 24 10 12M72 30c2 14 6 24 14 34%22/%3E%3C/g%3E%3Cg fill=%22%23A9CDB3%22%3E%3Cpath d=%22M44 22c-4-9-12-11-18-9 3 7 10 11 18 9ZM30 19c-3 8-9 11-16 10 1-7 8-11 16-10ZM78 46c8-2 12 2 13 9-7 1-12-3-13-9Z%22/%3E%3C/g%3E%3Cg transform=%22translate(72 25) scale(1.05)%22 fill=%22%23F29DB8%22%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(0)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(72)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(144)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(216)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(288)%22/%3E%3Ccircle r=%224.4%22 fill=%22%23F7D37A%22/%3E%3C/g%3E%3Cg transform=%22translate(48 30) scale(0.62)%22 fill=%22%23fff%22%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(0)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(72)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(144)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(216)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(288)%22/%3E%3Ccircle r=%224.4%22 fill=%22%23F7D37A%22/%3E%3C/g%3E%3Cg transform=%22translate(84 50) scale(0.55)%22 fill=%22%23F8C3D3%22%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(0)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(72)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(144)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(216)%22/%3E%3Cellipse cy=%22-9%22 rx=%226.4%22 ry=%229%22 transform=%22rotate(288)%22/%3E%3Ccircle r=%224.4%22 fill=%22%23F7D37A%22/%3E%3C/g%3E%3C/svg%3E")}
 html[data-tema=rosa] body{background:var(--estampado) center top/350px auto,var(--bg);font-weight:500}
@@ -98,7 +102,7 @@ html[data-tema=monte]{color-scheme:dark;
   --bg:#1C2717;--sup:#222E1E;--sup2:#303D2A;--linea:rgba(240,235,210,.2);--ink:#F6F2E3;--suave:#CDD3BD;
   --campo:rgba(12,16,10,.36);--borde:rgba(240,235,210,.24);--tenue:#C3C6AF;--sobre:#17160F;--riel:rgba(240,235,210,.2);--barra:#1A2415;
   --f:"Barlow","Segoe UI",sans-serif;--tit:"Zilla Slab",Rockwell,Georgia,serif;
-  --a-prioridades:#EBC468;--a-tareas:#9CCBEA;--a-habitos:#A9D88F;--a-pomodoro:#F3A48F;--a-bandeja:#E6E1CD;--a-estudio:#86D3C8;--a-revision:#CBB8EC;--a-gimnasio:#F0B27A;
+  --a-prioridades:#EBC468;--a-tareas:#9CCBEA;--a-habitos:#A9D88F;--a-pomodoro:#F3A48F;--a-bandeja:#E6E1CD;--a-estudio:#86D3C8;--a-revision:#CBB8EC;--a-oraciones:#B6C0F5;--b-oraciones:#262C4D;--a-gimnasio:#F0B27A;
   --b-prioridades:#363119;--b-tareas:#203849;--b-habitos:#1F3B23;--b-pomodoro:#4E2019;--b-bandeja:#2D2F29;--b-estudio:#143635;--b-revision:#342943;--b-gimnasio:#482B10}
 html[data-tema=monte] body{font-size:1.03rem}
 html[data-tema=monte] body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(20,38,14,.42),rgba(20,38,14,.42)),var(--acuarela-v) center/cover no-repeat}
